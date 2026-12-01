@@ -1,87 +1,95 @@
-import { parseArgs } from 'node:util';
 import packageJson from '../../package.json' with { type: 'json' };
-import { err, ok } from '../core/result.ts';
+import { EXIT_OK, EXIT_USAGE, type CliIo, type Command } from './command.ts';
+import { commands as registered, findCommand } from './registry.ts';
 
-/** What a CLI invocation printed and how it exited. */
-export interface CliOutcome {
-  readonly exitCode: number;
-  readonly stdout: string;
-  readonly stderr: string;
-}
-
-const usage = `Usage: habitat <command>
+/** The top-level help: every registered command with its summary. */
+export function usageText(commands: readonly Command[] = registered): string {
+  const width = Math.max(...commands.map((command) => command.name.length), 'help'.length);
+  const lines = commands.map((command) => `  ${command.name.padEnd(width)}   ${command.summary}`);
+  return `Usage: habitat <command> [options]
 
 Commands:
-  help         Show this message.
+${lines.join('\n')}
+  ${'help'.padEnd(width)}   Show this message, or a command's help with habitat help <command>.
 
 Options:
   -h, --help   Show this message.
   --version    Print the version.
+
+Run habitat <command> --help for a command's options.
 `;
+}
+
+function usageError(io: CliIo, message: string): number {
+  io.stderr(`habitat: E_BAD_INPUT: ${message}; run habitat --help.\n`);
+  return EXIT_USAGE;
+}
 
 /**
- * Runs the command line on `args` (without the node and script paths). Exit code 0 on success and
- * 2 on a usage error; nothing is written to the process streams.
+ * Runs the command line on `args` (without the node and script paths) and resolves to the exit
+ * code. `--help`, `-h` and `--version` are read only before the command name; everything after
+ * it belongs to the command. Nothing is written to the process streams except through `io`.
  */
-export function run(args: readonly string[]): CliOutcome {
-  const parsed = parse(args);
-  if (!parsed.ok) {
-    return usageError(parsed.error);
+export async function run(
+  args: readonly string[],
+  io: CliIo,
+  commands: readonly Command[] = registered,
+): Promise<number> {
+  const [first, ...rest] = args;
+  if (first === undefined) {
+    return usageError(io, 'no command given');
   }
-  const { values, positionals } = parsed.value;
-  if (values.version === true) {
-    return { exitCode: 0, stdout: `${packageJson.version}\n`, stderr: '' };
-  }
-  const [command, ...rest] = positionals;
-  if (values.help === true || command === 'help') {
-    return rest.length > 0
-      ? usageError(`unexpected argument: ${rest.join(' ')}`)
-      : { exitCode: 0, stdout: usage, stderr: '' };
-  }
-  if (command === undefined) {
-    return usageError('no command given');
-  }
-  return usageError(`unknown command: ${command}`);
-}
-
-function parse(args: readonly string[]) {
-  try {
-    return ok(
-      parseArgs({
-        args: [...args],
-        allowPositionals: true,
-        strict: true,
-        options: {
-          help: { type: 'boolean', short: 'h' },
-          version: { type: 'boolean' },
-        },
-      }),
-    );
-  } catch (error) {
-    // parseArgs reports the user's mistakes (unknown options, missing values) with ERR_PARSE_ARGS_*
-    // codes. Anything else is a fault in the options table and must not pass as a usage error.
-    if (isParseArgsError(error)) {
-      return err(error.message);
+  if (first === '--version') {
+    if (rest.length > 0) {
+      return usageError(io, `unexpected argument: ${rest.join(' ')}`);
     }
-    throw error;
+    io.stdout(`${packageJson.version}\n`);
+    return EXIT_OK;
   }
-}
-
-function isParseArgsError(error: unknown): error is Error & { code: string } {
-  if (!(error instanceof Error)) {
-    return false;
+  if (first === 'help' || first === '--help' || first === '-h') {
+    const [topic, ...extra] = rest;
+    if (extra.length > 0) {
+      return usageError(io, `unexpected argument: ${extra.join(' ')}`);
+    }
+    if (topic === undefined) {
+      io.stdout(usageText(commands));
+      return EXIT_OK;
+    }
+    const command = findCommand(topic, commands);
+    if (command === undefined) {
+      return usageError(io, `unknown command: ${topic}`);
+    }
+    io.stdout(command.usage);
+    return EXIT_OK;
   }
-  const { code } = error as { code?: unknown };
-  return typeof code === 'string' && code.startsWith('ERR_PARSE_ARGS_');
-}
-
-function usageError(message: string): CliOutcome {
-  return { exitCode: 2, stdout: '', stderr: `habitat: ${message}\n\n${usage}` };
+  if (first.startsWith('-')) {
+    return usageError(io, `unknown option: ${first}`);
+  }
+  const command = findCommand(first, commands);
+  if (command === undefined) {
+    return usageError(io, `unknown command: ${first}`);
+  }
+  return command.run(rest, io);
 }
 
 if (import.meta.main) {
-  const outcome = run(process.argv.slice(2));
-  process.stdout.write(outcome.stdout);
-  process.stderr.write(outcome.stderr);
-  process.exitCode = outcome.exitCode;
+  // A command that serves until stopped (habitat serve, habitat mcp) ends cleanly on SIGINT or
+  // SIGTERM. Every other command keeps the default handling, so one Ctrl+C ends it.
+  const stop = new AbortController();
+  if (findCommand(process.argv[2] ?? '')?.stopsOnSignal === true) {
+    for (const name of ['SIGINT', 'SIGTERM'] as const) {
+      process.once(name, () => {
+        stop.abort();
+      });
+    }
+  }
+  const io: CliIo = {
+    stdout: (text) => process.stdout.write(text),
+    stderr: (text) => process.stderr.write(text),
+    env: process.env,
+    cwd: process.cwd(),
+    signal: stop.signal,
+    streams: { stdin: process.stdin, stdout: process.stdout, stderr: process.stderr },
+  };
+  process.exitCode = await run(process.argv.slice(2), io);
 }
