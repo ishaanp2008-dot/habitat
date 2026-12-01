@@ -1,0 +1,251 @@
+import { mkdirSync, renameSync, rmSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import type { HabitatError } from '../contracts/errors.ts';
+import type { SnapshotId, SourceId } from '../contracts/ids.ts';
+import { RECORD_KINDS, type RecordKind } from '../contracts/records.ts';
+import type { StoreReader } from '../contracts/store.ts';
+import { toHex } from '../core/hash.ts';
+import { err, ok, type Result } from '../core/result.ts';
+import { StatementCache } from './context.ts';
+import { recordIdBytes, snapshotIdOf } from './identity.ts';
+import { manifestOf, publishedAt, snapshotFromRow } from './manifest.ts';
+import { createReader } from './reader.ts';
+import { recordFromRow, type Row } from './rows.ts';
+import { checkSchemaVersion, schemaSql, storeError } from './schema.ts';
+import { Stemmer } from './stemmer.ts';
+import { storeInternals, type WorkingStore } from './working.ts';
+
+/** The file name extension of an exported snapshot. */
+export const SNAPSHOT_EXTENSION = '.habitat';
+
+/** A snapshot file that was written: its id and where it is. */
+export interface BuiltSnapshot {
+  readonly id: SnapshotId;
+  readonly path: string;
+}
+
+/** A reader over an exported snapshot file, opened read-only. */
+export interface SnapshotFile extends StoreReader {
+  /** Closes the file. The reader must not be used afterwards. */
+  close(): void;
+}
+
+function invalid(message: string): HabitatError {
+  return { code: 'E_SNAPSHOT_INVALID', message: `E_SNAPSHOT_INVALID: ${message}` };
+}
+
+// Parents before children: the schema enforces foreign keys in the new file too.
+const copyStatements = [
+  ...['entity', 'concept', 'filing', 'slot', 'assertion', 'passage', 'coverage'].map(
+    (kind) => `INSERT INTO out.${kind} SELECT * FROM main.${kind} WHERE seq <= ?1 ORDER BY id`,
+  ),
+  `INSERT INTO out.period_label SELECT l.* FROM main.period_label l
+   JOIN main.slot s ON s.id = l.slot WHERE s.seq <= ?1 ORDER BY l.slot`,
+  `INSERT INTO out.chunk SELECT c.* FROM main.chunk c
+   JOIN main.passage p ON p.id = c.passage WHERE p.seq <= ?1 ORDER BY c.rowid`,
+  `INSERT INTO out.chunk_vec SELECT v.* FROM main.chunk_vec v
+   JOIN main.passage p ON p.id = v.passage WHERE p.seq <= ?1
+   AND EXISTS (SELECT 1 FROM main.chunk c WHERE c.passage = v.passage AND c.n = v.n)
+   ORDER BY v.model, v.passage, v.n`,
+  'INSERT INTO out.snapshot SELECT * FROM main.snapshot WHERE seq = ?1',
+];
+
+const finishStatements = `
+  INSERT INTO chunk_fts (chunk_fts) VALUES ('rebuild');
+  INSERT INTO concept_fts (key, label, description)
+    SELECT key, label, description FROM concept c WHERE NOT EXISTS (
+      SELECT 1 FROM concept d WHERE d.key = c.key
+        AND (d.as_of > c.as_of OR (d.as_of = c.as_of AND d.id > c.id)))
+    ORDER BY key;
+  INSERT INTO chunk_fts (chunk_fts) VALUES ('optimize');
+  INSERT INTO concept_fts (concept_fts) VALUES ('optimize');
+  PRAGMA journal_mode = DELETE;
+  VACUUM;`;
+
+/**
+ * Writes the snapshot of commit `seq` to `<dir>/<snapshot id>.habitat`: a self-contained database
+ * with the record rows of `seq <= n`, the labels of its slots, the chunks and vectors of its
+ * passages, a full-text index over exactly those chunks and the current concepts, its one
+ * snapshot row, and the source states held at build time. The file is finished with
+ * `journal_mode=delete` and `VACUUM`, so it opens read-only with no sidecar files. An existing file
+ * of the same name is replaced. Fails with `E_SNAPSHOT_NOT_FOUND` when `seq` is not a commit, or
+ * is a commit this store can no longer read exactly because a later batch relabelled slots it can
+ * see (see `WorkingStore.reader`), and `E_STORE` when the file cannot be written.
+ */
+export function buildSnapshot(
+  store: WorkingStore,
+  seq: number,
+  dir: string,
+): Result<BuiltSnapshot, HabitatError> {
+  const internals = storeInternals.get(store);
+  if (internals === undefined) {
+    throw new TypeError('buildSnapshot takes a store returned by openStore');
+  }
+  if (seq === 0) {
+    const message = 'E_SNAPSHOT_NOT_FOUND: commit 0 is the empty snapshot, which has no file.';
+    return err({ code: 'E_SNAPSHOT_NOT_FOUND', message });
+  }
+  const readable = internals.readable(seq);
+  if (!readable.ok) {
+    return readable;
+  }
+  const info = readable.value;
+  const path = join(dir, `${info.id}${SNAPSHOT_EXTENSION}`);
+  const partial = `${path}.partial`;
+  const { db } = internals;
+  try {
+    mkdirSync(dir, { recursive: true });
+    rmSync(partial, { force: true });
+    rmSync(`${partial}-journal`, { force: true });
+    const fresh = new DatabaseSync(partial);
+    try {
+      fresh.exec(schemaSql());
+    } finally {
+      fresh.close();
+    }
+    db.prepare('ATTACH DATABASE ? AS out').run(partial);
+    try {
+      db.exec('BEGIN');
+      for (const sql of copyStatements) {
+        db.prepare(sql).run(BigInt(seq));
+      }
+      db.exec('INSERT INTO out.source_state SELECT * FROM main.source_state ORDER BY source');
+      db.exec('COMMIT');
+    } finally {
+      if (db.isTransaction) {
+        db.exec('ROLLBACK');
+      }
+      db.exec('DETACH DATABASE out');
+    }
+    const file = new DatabaseSync(partial);
+    try {
+      file.exec(finishStatements);
+    } finally {
+      file.close();
+    }
+    renameSync(partial, path);
+  } catch (error) {
+    rmSync(partial, { force: true });
+    return err(storeError(`cannot write ${path}`, error));
+  }
+  return ok({ id: info.id, path });
+}
+
+function openReadOnly(path: string): Result<DatabaseSync, HabitatError> {
+  let db: DatabaseSync;
+  try {
+    db = new DatabaseSync(path, { readOnly: true });
+  } catch (error) {
+    return err(storeError(`cannot open ${path}`, error));
+  }
+  const version = checkSchemaVersion(db);
+  if (!version.ok) {
+    db.close();
+    return version;
+  }
+  return ok(db);
+}
+
+function onlySnapshotRow(db: DatabaseSync): Result<Row, HabitatError> {
+  const rows = db.prepare('SELECT * FROM snapshot').all();
+  const [row] = rows;
+  return rows.length === 1 && row !== undefined
+    ? ok(row)
+    : err(invalid(`a snapshot file holds exactly one snapshot row, not ${String(rows.length)}.`));
+}
+
+/**
+ * Opens an exported snapshot file read-only and serves reads from it. Fails with `E_STORE` when
+ * the file cannot be opened or has another schema version, and `E_SNAPSHOT_INVALID` when it does
+ * not hold exactly one snapshot row matching its manifest. It does not recompute record ids;
+ * `verifySnapshot` does.
+ */
+export function openSnapshot(path: string): Result<SnapshotFile, HabitatError> {
+  const opened = openReadOnly(path);
+  if (!opened.ok) {
+    return opened;
+  }
+  const db = opened.value;
+  const row = onlySnapshotRow(db);
+  const info = row.ok ? snapshotFromRow(row.value) : row;
+  if (!info.ok) {
+    db.close();
+    return info;
+  }
+  const stemmer = new Stemmer();
+  const statements = new StatementCache(db);
+  const seq = BigInt(info.value.seq);
+  const reader = createReader({ db, seq, info: info.value, immutable: true, stemmer, statements });
+  return ok({
+    ...reader,
+    close: () => {
+      stemmer.close();
+      db.close();
+    },
+  });
+}
+
+function recompute(db: DatabaseSync, path: string): Result<SnapshotId, HabitatError> {
+  const row = onlySnapshotRow(db);
+  const info = row.ok ? snapshotFromRow(row.value) : row;
+  if (!info.ok) {
+    return info;
+  }
+  const { id, seq, manifest } = info.value;
+  const counts = new Map<RecordKind, number>();
+  const ids: Uint8Array[] = [];
+  for (const kind of RECORD_KINDS) {
+    let count = 0;
+    for (const stored of db.prepare(`SELECT * FROM ${kind}`).iterate()) {
+      const record = recordFromRow(kind, stored);
+      const bytes = recordIdBytes(record);
+      if (toHex(bytes) !== record.record.id) {
+        return err(invalid(`the ${kind} row ${record.record.id} does not hash to its id.`));
+      }
+      if (record.record.seq > seq) {
+        return err(invalid(`the ${kind} row ${record.record.id} is newer than the snapshot.`));
+      }
+      ids.push(bytes);
+      count += 1;
+    }
+    counts.set(kind, count);
+  }
+  const normalizers = new Map<SourceId, number>(manifest.normalizers);
+  if (snapshotIdOf(manifestOf(manifest, normalizers, counts, ids)) !== id) {
+    return err(invalid('the rows do not give the manifest the file records.'));
+  }
+  const published = publishedAt(new StatementCache(db), BigInt(seq));
+  if (published !== info.value.published) {
+    const stored = String(info.value.published);
+    return err(
+      invalid(`the file records published ${stored}, but its rows give ${String(published)}.`),
+    );
+  }
+  if (basename(path) !== `${id}${SNAPSHOT_EXTENSION}`) {
+    return err(invalid(`the file is named ${basename(path)}, not after its id ${id}.`));
+  }
+  return ok(id);
+}
+
+/**
+ * Checks a snapshot file against its own content: every record row hashes to its id and is no
+ * newer than the snapshot, the counts and the digest of those ids give the manifest stored in the
+ * file, the manifest hashes to the stored snapshot id, the stored `published` date is the latest
+ * known date of those rows, and the file is named by that id. Returns
+ * the id; any mismatch fails with `E_SNAPSHOT_INVALID`, and a file that cannot be opened with
+ * `E_STORE`.
+ */
+export function verifySnapshot(path: string): Result<SnapshotId, HabitatError> {
+  const opened = openReadOnly(path);
+  if (!opened.ok) {
+    return opened;
+  }
+  try {
+    return recompute(opened.value, path);
+  } catch (error) {
+    return err(invalid(error instanceof Error ? error.message : String(error)));
+  } finally {
+    opened.value.close();
+  }
+}
