@@ -6,3 +6,4 @@ export * from './envelope.ts';
 export * from './source.ts';
 export * from './tools.ts';
 export * from './bench.ts';
+export * from './service.ts';
