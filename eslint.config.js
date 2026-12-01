@@ -3,7 +3,13 @@ import tseslint from 'typescript-eslint';
 
 // The core must be deterministic: time and randomness come in through a Clock and a seeded Rng.
 // Only these entry points may read the real clock or the platform random source.
-const edgeFiles = ['src/cli/**/*.ts', 'src/api/server.ts', 'src/mcp/**/*.ts', 'src/ingest/http.ts'];
+const edgeFiles = [
+  'src/cli/**/*.ts',
+  'src/api/server.ts',
+  'src/mcp/**/*.ts',
+  'src/ingest/http.ts',
+  'src/core/system-clock.ts',
+];
 
 const clockMessage = 'Read time from an injected Clock.';
 const randomMessage = 'Draw from a seeded Rng.';
