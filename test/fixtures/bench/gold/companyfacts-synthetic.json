@@ -1,0 +1,204 @@
+{
+  "cik": 1,
+  "entityName": "SYNTHETIC TEST FIXTURE, NOT A REAL FILER",
+  "facts": {
+    "us-gaap": {
+      "Revenues": {
+        "label": "Revenues",
+        "description": "Synthetic values written for the gold reader tests.",
+        "units": {
+          "USD": [
+            {
+              "start": "2021-10-01",
+              "end": "2022-09-30",
+              "val": 1000,
+              "accn": "0000000001-22-000010",
+              "fy": 2022,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2022-11-01"
+            },
+            {
+              "start": "2022-07-01",
+              "end": "2022-09-30",
+              "val": 300,
+              "accn": "0000000001-22-000010",
+              "fy": 2022,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2022-11-01"
+            },
+            {
+              "start": "2021-10-01",
+              "end": "2022-09-30",
+              "val": 1005,
+              "accn": "0000000001-23-000010",
+              "fy": 2023,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2023-11-02"
+            },
+            {
+              "start": "2021-10-01",
+              "end": "2022-09-30",
+              "val": 1005,
+              "accn": "0000000001-24-000010",
+              "fy": 2024,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2024-11-01"
+            },
+            {
+              "start": "2022-10-01",
+              "end": "2023-06-30",
+              "val": 700,
+              "accn": "0000000001-23-000008",
+              "fy": 2023,
+              "fp": "Q3",
+              "form": "10-Q",
+              "filed": "2023-08-01"
+            },
+            {
+              "start": "2023-04-01",
+              "end": "2023-06-30",
+              "val": 250,
+              "accn": "0000000001-23-000008",
+              "fy": 2023,
+              "fp": "Q3",
+              "form": "10-Q",
+              "filed": "2023-08-01"
+            },
+            {
+              "start": "2022-10-01",
+              "end": "2023-09-30",
+              "val": 9007199254740993,
+              "accn": "0000000001-23-000010",
+              "fy": 2023,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2023-11-02",
+              "frame": "CY2023"
+            }
+          ]
+        }
+      },
+      "Assets": {
+        "label": "Assets",
+        "description": "Synthetic.",
+        "units": {
+          "USD": [
+            {
+              "end": "2023-09-30",
+              "val": 5000.25,
+              "accn": "0000000001-23-000010",
+              "fy": 2023,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2023-11-02"
+            },
+            {
+              "end": "2023-09-30",
+              "val": 5000.25,
+              "accn": "0000000001-23-000011",
+              "fy": 2023,
+              "fp": "FY",
+              "form": "8-K",
+              "filed": "2023-11-02"
+            },
+            {
+              "start": "2022-10-01",
+              "end": "2023-09-30",
+              "val": 1,
+              "accn": "0000000001-23-000010",
+              "fy": 2023,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2023-11-02"
+            }
+          ]
+        }
+      },
+      "Liabilities": {
+        "label": "Liabilities",
+        "description": "Synthetic: two filings on one day disagree.",
+        "units": {
+          "USD": [
+            {
+              "end": "2023-09-30",
+              "val": 10,
+              "accn": "0000000001-23-000010",
+              "fy": 2023,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2023-11-02"
+            },
+            {
+              "end": "2023-09-30",
+              "val": 11,
+              "accn": "0000000001-23-000011",
+              "fy": 2023,
+              "fp": "FY",
+              "form": "10-K/A",
+              "filed": "2023-11-02"
+            }
+          ]
+        }
+      },
+      "NetIncomeLoss": {
+        "label": "Net income (loss)",
+        "description": "Synthetic: a negative value and a conflict inside one filing.",
+        "units": {
+          "USD": [
+            {
+              "start": "2021-10-01",
+              "end": "2022-09-30",
+              "val": -42.5,
+              "accn": "0000000001-22-000010",
+              "fy": 2022,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2022-11-01"
+            },
+            {
+              "start": "2022-10-01",
+              "end": "2023-09-30",
+              "val": 100,
+              "accn": "0000000001-23-000010",
+              "fy": 2023,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2023-11-02"
+            },
+            {
+              "start": "2022-10-02",
+              "end": "2023-09-30",
+              "val": 101,
+              "accn": "0000000001-23-000010",
+              "fy": 2023,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2023-11-02"
+            }
+          ]
+        }
+      },
+      "BadDate": {
+        "label": "Malformed",
+        "description": "Synthetic: an end date that does not exist.",
+        "units": {
+          "USD": [
+            {
+              "end": "2023-02-30",
+              "val": 1,
+              "accn": "0000000001-23-000010",
+              "fy": 2023,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2023-11-02"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
