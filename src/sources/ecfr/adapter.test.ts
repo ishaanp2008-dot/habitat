@@ -10,6 +10,7 @@ import {
 import { parseIsoDate } from '../../core/date.ts';
 import type { PassageDraft } from '../../contracts/records.ts';
 import type { Fetched, PlanItem } from '../../contracts/source.ts';
+import type { EcfrFixtureFile } from '../../../scripts/cut-ecfr-fixtures.ts';
 import { ecfrFixture, ecfrManifest } from '../../../test/fixtures/ecfr/load.ts';
 import { createEcfrAdapter } from './adapter.ts';
 import type { EcfrParsed } from './types.ts';
@@ -48,31 +49,33 @@ const config = {
   ],
 };
 
+function fetchedFile(file: EcfrFixtureFile): Fetched<EcfrParsed> {
+  const match = /^section-(\d+)-(.+)-\d{4}-\d{2}-\d{2}\.xml$/.exec(file.name);
+  const item: PlanItem = {
+    url: file.planUrl,
+    cursor: file.cursor,
+    unit: match === null ? null : `${match[1] ?? ''} CFR ${match[2] ?? ''}`,
+  };
+  const parsed = adapter.parse(item, ecfrFixture(file.name).bytes);
+  const blob = parseSha256Hex(file.sha256);
+  if (!parsed.ok || !blob.ok) {
+    throw new Error(`${file.name} does not parse`);
+  }
+  return { item, blob: blob.value, parsed: parsed.value };
+}
+
+// Parser-only fixtures stand for sections the cut versions lists leave out; no plan asks for them.
 function fetchAll(): Fetched<EcfrParsed>[] {
-  return ecfrManifest().files.map((file) => {
-    const match = /^section-(\d+)-(.+)-\d{4}-\d{2}-\d{2}\.xml$/.exec(file.name);
-    const item: PlanItem = {
-      url: file.planUrl,
-      cursor: file.cursor,
-      unit: match === null ? null : `${match[1] ?? ''} CFR ${match[2] ?? ''}`,
-    };
-    const parsed = adapter.parse(item, ecfrFixture(file.name).bytes);
-    const blob = parseSha256Hex(file.sha256);
-    if (!parsed.ok || !blob.ok) {
-      throw new Error(`${file.name} does not parse`);
-    }
-    return { item, blob: blob.value, parsed: parsed.value };
-  });
+  return ecfrManifest()
+    .files.filter((file) => file.replay)
+    .map(fetchedFile);
 }
 
 const units = [
   '12 CFR 1026.10',
   '12 CFR 1026.43',
-  '31 CFR 1010.100',
   '31 CFR 1010.200',
-  '31 CFR 1010.230',
   '31 CFR 1010.330',
-  '31 CFR 1010.410',
   '31 CFR 1010.715',
 ];
 
@@ -131,6 +134,20 @@ describe('the eCFR adapter over the committed fixtures', () => {
   it('refuses the removed 1010.655, whose 2016 text the samples do not hold', () => {
     const result = adapter.normalize('31 CFR 1010.655', fetched);
     expect(!result.ok && result.error.code).toBe('E_ECFR_INCOMPLETE_CHAIN');
+  });
+
+  it('refuses a section whose text is a parser fixture only, since no kept list row names it', () => {
+    const parserOnly = ecfrManifest().files.filter((file) => !file.replay);
+    expect(parserOnly.map((file) => file.name)).toEqual([
+      'section-31-1010.100-2026-11-01.xml',
+      'section-31-1010.230-2026-11-01.xml',
+      'section-31-1010.410-2026-11-01.xml',
+    ]);
+    for (const file of parserOnly) {
+      const text = fetchedFile(file);
+      const result = adapter.normalize(text.item.unit ?? '', [...fetched, text]);
+      expect(!result.ok && result.error.code).toBe('E_ECFR_INCOMPLETE_CHAIN');
+    }
   });
 
   it('refuses to normalize while titles.json reports an import in progress', () => {

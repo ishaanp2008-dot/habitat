@@ -9,6 +9,7 @@ import {
 } from '../../contracts/ids.ts';
 import {
   RECORD_KINDS,
+  conceptAsOf,
   type ConceptDraft,
   type CoverageDraft,
   type EntityDraft,
@@ -292,7 +293,8 @@ function isUnsupportedFiler(files: CompanyFiles, filings: Iterable<FilingDraft>)
  * Normalizes one company from every copy of its companyfacts and submissions files: an entity
  * version per submissions copy dated by its newest acceptance time (or per companyfacts copy,
  * dated by its newest filing date at midnight UTC, when there are none), a concept version per
- * concept and companyfacts copy with an empty label or description stored as null, one filing
+ * concept and companyfacts copy, dated 1 January of the year of that copy's newest filing date
+ * (`conceptAsOf`), with an empty label or description stored as null, one filing
  * per accession, one slot per distinct `(concept, unit, start, end)`, one assertion per distinct
  * fact row with `frame` dropped, one `sec_xbrl` coverage version per entity version computed over
  * the 10-K and 10-Q filings accepted no later than that version's `asOf` (none when there are no
@@ -351,7 +353,7 @@ export function normalizeCompany(files: CompanyFiles): Result<NormalizedCompany,
         key: concept.concept,
         label: concept.label === '' ? null : concept.label,
         description: concept.description === '' ? null : concept.description,
-        asOf: newest,
+        asOf: conceptAsOf(newest),
       };
       add({ kind: 'concept', record });
       for (const { unit, rows } of concept.units) {

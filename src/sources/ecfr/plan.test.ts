@@ -124,16 +124,14 @@ describe('sectionFetches', () => {
       items.filter((item) => item.unit === '31 CFR 1010.655').map((item) => item.cursor),
     ).toEqual(['2016-12-23@2016-12-30']);
     expect(items.map((item) => item.unit)).toEqual([
-      '31 CFR 1010.100',
       '31 CFR 1010.200',
-      '31 CFR 1010.230',
       '31 CFR 1010.330',
-      '31 CFR 1010.410',
       '31 CFR 1010.655',
       '31 CFR 1010.715',
     ]);
     expect(sectionFetches(part1026).map((item) => [item.unit, item.cursor])).toEqual([
       ['12 CFR 1026.10', '2017-01-01@2023-03-29'],
+      ['12 CFR 1026.43', '2017-01-01@2017-01-01'],
       ['12 CFR 1026.43', '2021-02-05@2021-02-05'],
       ['12 CFR 1026.43', '2021-03-01@2021-03-01'],
     ]);

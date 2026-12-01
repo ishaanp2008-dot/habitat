@@ -73,27 +73,30 @@ describe('normalizeSection on the real 12 CFR 1026.43 versions', () => {
     expect(
       passages.map((p) => [p.path, p.validFrom, p.knownFrom, p.removed, p.validFromIsFloor]),
     ).toEqual([
+      ['12 CFR 1026.43', '2017-01-01', '2017-01-01', false, true],
       ['12 CFR 1026.43', '2021-02-05', '2021-02-05', false, false],
       ['12 CFR 1026.43', '2021-03-01', '2021-03-01', false, false],
     ]);
     expect(passages[0]?.entity).toBe('ecfr:12:1026');
-    expect(passages[0]?.text).not.toBe(passages[1]?.text);
+    expect(new Set(passages.map((p) => p.text)).size).toBe(3);
   });
 
   it('gives intervals that meet exactly and never overlap: one version in force each day', () => {
-    const [first, second] = passages;
-    if (first === undefined || second === undefined) {
-      throw new Error('expected two passages');
+    const [floor, first, second] = passages;
+    if (floor === undefined || first === undefined || second === undefined) {
+      throw new Error('expected three passages');
     }
+    expect(validTo(passages, floor, 'latest')).toBe(first.validFrom);
     expect(validTo(passages, first, 'latest')).toBe(second.validFrom);
     expect(validTo(passages, second, 'latest')).toBeNull();
-    for (let d = day('2021-02-05'); d <= day('2021-03-31'); d = addDays(d, 1)) {
+    for (let d = day('2017-01-01'); d <= day('2021-03-31'); d = addDays(d, 1)) {
       const inForce = passages.filter(
         (p) => p.validFrom <= d && (validTo(passages, p, 'latest') ?? '9999-12-31') > d,
       );
       expect(inForce).toHaveLength(1);
       expect(passageInForce(passages, d, 'latest')).toBe(inForce[0]);
     }
+    expect(passageInForce(passages, day('2018-01-01'), 'latest')).toBe(floor);
     expect(passageInForce(passages, day('2021-02-28'), 'latest')).toBe(first);
     expect(passageInForce(passages, day('2021-03-01'), 'latest')).toBe(second);
     expect(passageInForce(passages, day('2021-03-01'), day('2021-02-28'))).toBe(first);

@@ -362,7 +362,7 @@ describe('normalizeCompany on small hand-written inputs', () => {
     expect(empty).toEqual([
       {
         kind: 'concept',
-        record: { key: 'us-gaap:Revenues', label: null, description: null, asOf: '2024-03-02' },
+        record: { key: 'us-gaap:Revenues', label: null, description: null, asOf: '2024-01-01' },
       },
     ]);
     expect(conceptsOf('Revenues', '')).not.toEqual(empty);
