@@ -2,7 +2,7 @@ import type { ArmName, Task, TrialRecord } from '../contracts/bench.ts';
 import { createRng } from '../core/rng.ts';
 import { promptTokens } from '../agent/model.ts';
 import { formatFixed, formatMicroUsd, formatRatio, formatSeconds } from './format.ts';
-import { latestRecords } from './records.ts';
+import { isRunStop, latestRecords } from './records.ts';
 import {
   bootstrapMean,
   pairedBootstrapDifference,
@@ -96,7 +96,7 @@ export function summarize(
     return null;
   }
   const bootstrap = options.bootstrap ?? PROTOCOL_BOOTSTRAP;
-  const latest = latestRecords(records).filter((record) => record.errorCode !== 'E_BUDGET_CAP');
+  const latest = latestRecords(records).filter((record) => !isRunStop(record));
   const needed = options.arms.length * options.trials;
   const complete = tasks.filter(
     (task) =>

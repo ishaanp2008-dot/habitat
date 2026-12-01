@@ -162,12 +162,13 @@ describe('resuming a run', () => {
     const first = await runBench(limited);
     expect(first).toMatchObject({ ok: true, value: { stopped: 'spend_limit' } });
     const records = join(outDir, RUN_FILES.records);
-    expect(readRecordsFile(records).some((r) => unitKey(r) === habitatKey)).toBe(false);
+    const stoppedTrial = readRecordsFile(records).filter((r) => unitKey(r) === habitatKey);
+    expect(stoppedTrial.map((r) => [r.outcome, r.errorCode])).toEqual([['error', 'E_SPEND_LIMIT']]);
 
     const resumed = await runBench(deps(() => new ScriptedModel(answers())));
     expect(resumed).toMatchObject({ ok: true, value: { stopped: null } });
     const habitat = readRecordsFile(records).filter((r) => unitKey(r) === habitatKey);
-    expect(habitat.map((r) => r.outcome)).toEqual(['correct']);
+    expect(habitat.map((r) => r.outcome)).toEqual(['error', 'correct']);
     // Both attempts keep their transcripts.
     const names = readdirSync(join(outDir, RUN_FILES.transcripts)).filter((name) =>
       name.startsWith('syn-a.habitat.1.'),

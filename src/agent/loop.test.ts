@@ -246,7 +246,11 @@ describe('the agent loop', () => {
     });
     expect(failed.budget.reservedMicroUsd).toBe(0);
     const capped = await run([scriptedFailure({ kind: 'spend_limit', message: 'limit' })]);
-    expect(capped.result.end).toMatchObject({ kind: 'error', stopRun: true });
+    expect(capped.result.end).toMatchObject({
+      kind: 'error',
+      code: 'E_SPEND_LIMIT',
+      stopRun: true,
+    });
   });
 
   it('stops at the request limit before sending another request', async () => {

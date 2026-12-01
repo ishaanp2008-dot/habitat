@@ -1,6 +1,6 @@
 import { closeSync, existsSync, ftruncateSync, openSync, readFileSync, writeSync } from 'node:fs';
 import { z } from 'zod';
-import { ARM_NAMES, type TrialRecord } from '../contracts/bench.ts';
+import { ARM_NAMES, type TrialErrorCode, type TrialRecord } from '../contracts/bench.ts';
 import { ErrorCode } from '../contracts/errors.ts';
 import { submitAnswerInput } from '../contracts/tools.ts';
 import { unitKey } from './schedule.ts';
@@ -86,6 +86,21 @@ export function latestRecords(records: readonly TrialRecord[]): TrialRecord[] {
     latest.set(unitKey(record), record);
   }
   return [...latest.values()];
+}
+
+/**
+ * The error codes of trials a stop of the whole run cut short: the run's own cap
+ * (`E_BUDGET_CAP`) or the provider's spending limit (`E_SPEND_LIMIT`). Such a trial says nothing
+ * about its arm, so it is not scored, and a resumed run plays it again.
+ */
+export const RUN_STOP_CODES: readonly TrialErrorCode[] = [
+  ErrorCode.E_BUDGET_CAP,
+  ErrorCode.E_SPEND_LIMIT,
+];
+
+/** Whether a record is of a trial a run stop cut short (`RUN_STOP_CODES`). */
+export function isRunStop(record: TrialRecord): boolean {
+  return record.errorCode !== null && RUN_STOP_CODES.includes(record.errorCode);
 }
 
 /**

@@ -45,7 +45,8 @@ export type LimitCode = 'limit_requests' | 'limit_wall' | 'limit_tokens';
 
 /**
  * How a trial ended before scoring. `error` with `stopRun` set means no further request of the run
- * should be made: the budget guard refused one, or the provider's spending limit was reached.
+ * should be made: the budget guard refused one (`E_BUDGET_CAP`), or the provider refused one at
+ * the account's spending limit (`E_SPEND_LIMIT`).
  */
 export type LoopEnd =
   | { readonly kind: 'submitted'; readonly answer: SubmitAnswer }
@@ -53,7 +54,7 @@ export type LoopEnd =
   | { readonly kind: 'limit'; readonly code: LimitCode }
   | {
       readonly kind: 'error';
-      readonly code: Extract<ErrorCode, 'E_MODEL' | 'E_BUDGET_CAP'>;
+      readonly code: Extract<ErrorCode, 'E_MODEL' | 'E_BUDGET_CAP' | 'E_SPEND_LIMIT'>;
       readonly message: string;
       readonly stopRun: boolean;
     };
@@ -181,11 +182,12 @@ export async function runTrial(ctx: TrialContext): Promise<LoopResult> {
     if (!result.ok) {
       // A request that failed after retries returns no usage and is not billed.
       ctx.budget.settle(reserved.value, 0);
+      const spendLimit = result.error.kind === 'spend_limit';
       return finish({
         kind: 'error',
-        code: 'E_MODEL',
+        code: spendLimit ? 'E_SPEND_LIMIT' : 'E_MODEL',
         message: result.error.message,
-        stopRun: result.error.kind === 'spend_limit',
+        stopRun: spendLimit,
       });
     }
 

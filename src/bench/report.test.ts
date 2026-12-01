@@ -114,15 +114,18 @@ describe('the report', () => {
     expect(summary?.arms.find((arm) => arm.arm === 'habitat')?.trials).toBe(2);
   });
 
-  it('treats a trial stopped by the budget cap as missing, and a newer record as final', () => {
-    const capped = { ...rec('t1', 'closed', 1, 'error', 0), errorCode: 'E_BUDGET_CAP' as const };
-    const withCap = [...full.filter((r) => !(r.task === 't1' && r.arm === 'closed')), capped];
-    expect(summarize(withCap, tasks, options)?.completeTasks).toBe(2);
-    const rerun = [...withCap, rec('t1', 'closed', 1, 'correct', 1000)];
-    const summary = summarize(rerun, tasks, options);
-    expect(summary?.completeTasks).toBe(3);
-    expect(summary?.arms.find((arm) => arm.arm === 'closed')?.correct).toBe(1);
-  });
+  it.each(['E_BUDGET_CAP', 'E_SPEND_LIMIT'] as const)(
+    'treats a trial stopped by %s as missing, and a newer record as final',
+    (code) => {
+      const capped = { ...rec('t1', 'closed', 1, 'error', 0), errorCode: code };
+      const withCap = [...full.filter((r) => !(r.task === 't1' && r.arm === 'closed')), capped];
+      expect(summarize(withCap, tasks, options)?.completeTasks).toBe(2);
+      const rerun = [...withCap, rec('t1', 'closed', 1, 'correct', 1000)];
+      const summary = summarize(rerun, tasks, options);
+      expect(summary?.completeTasks).toBe(3);
+      expect(summary?.arms.find((arm) => arm.arm === 'closed')?.correct).toBe(1);
+    },
+  );
 
   it('leaves out the contrast when Habitat or browse did not run', () => {
     const closedOnly = full.filter((r) => r.arm === 'closed');

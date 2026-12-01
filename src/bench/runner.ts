@@ -16,7 +16,7 @@ import { runTrial } from '../agent/loop.ts';
 import type { ModelClient, MonotonicClock } from '../agent/model.ts';
 import { MemoryTranscript, serializeTranscript } from '../agent/transcript.ts';
 import { appendSpend, readSpendLedger } from './ledger.ts';
-import { appendRecord, latestRecords, readRecordsFile } from './records.ts';
+import { appendRecord, isRunStop, latestRecords, readRecordsFile } from './records.ts';
 import { planBlocks, unitKey, type TrialUnit } from './schedule.ts';
 import {
   citationMatches,
@@ -69,7 +69,9 @@ export interface RunSummary {
 }
 
 const positive = z.int().min(1);
-const runConfigSchema = z.strictObject({
+
+/** The shape of a run folder's `run.json`: the `RunConfig` the run was started with. */
+export const runConfigSchema = z.strictObject({
   model: z.string().min(1),
   arms: z.array(z.enum(ARM_NAMES as readonly [ArmName, ...ArmName[]])),
   trials: positive,
@@ -100,12 +102,6 @@ function transcriptPath(outDir: string, unit: TrialUnit): string {
     attempt += 1;
   }
   return `${base}.${String(attempt)}.jsonl`;
-}
-
-// A unit is done when its newest record is not a trial cut short by the budget cap: those are
-// run again when a resumed run has budget left.
-function isDone(record: TrialRecord): boolean {
-  return record.errorCode !== ErrorCode.E_BUDGET_CAP;
 }
 
 function sortedKeys(value: unknown): unknown {
@@ -159,9 +155,9 @@ function checkRunFolder(deps: RunDeps): Result<null, HabitatError> {
  * against the cap. `run.json` then holds the current cap.
  *
  * When the budget guard refuses a request, or the provider reports its spending limit, no new
- * trial starts; trials in flight finish. A trial the spending limit stopped gets a transcript but
- * no record, so a resumed run runs it again; a trial the cap stopped gets a record that a resumed
- * run replaces. Every attempt keeps its own transcript. With `concurrency` above 1, reservations
+ * trial starts; trials in flight finish. The trial that was stopped gets a transcript and a record
+ * with `E_BUDGET_CAP` or `E_SPEND_LIMIT` (`RUN_STOP_CODES`), which the report does not score
+ * and a resumed run replaces. Every attempt keeps its own transcript. With `concurrency` above 1, reservations
  * held by trials in flight count against the cap, so a trial can be refused, and the run stop as
  * `budget_cap`, while some budget is still unspent; that trial runs again on resume.
  *
@@ -198,7 +194,11 @@ export async function runBench(deps: RunDeps): Promise<Result<RunSummary, Habita
     return ledger;
   }
   const existing = readRecordsFile(recordsPath);
-  const done = new Set(latestRecords(existing).filter(isDone).map(unitKey));
+  const done = new Set(
+    latestRecords(existing)
+      .filter((record) => !isRunStop(record))
+      .map(unitKey),
+  );
   const recorded = existing.reduce((sum, record) => sum + record.costMicroUsd, 0);
   const budget = new BudgetGuard(config.capMicroUsd, Math.max(ledger.value, recorded));
   const plan = planBlocks([...tasks.keys()], config.arms, config.trials, config.seed).flat();
@@ -242,12 +242,7 @@ export async function runBench(deps: RunDeps): Promise<Result<RunSummary, Habita
     writeFileSync(`${target}.tmp`, serializeTranscript(transcript.events, deps.secrets ?? []));
     renameSync(`${target}.tmp`, target);
     if (end.kind === 'error' && end.stopRun) {
-      const capped = end.code === ErrorCode.E_BUDGET_CAP;
-      stopped ??= capped ? 'budget_cap' : 'spend_limit';
-      // The provider's spending limit stopped the infrastructure, not the trial: no score.
-      if (!capped) {
-        return;
-      }
+      stopped ??= end.code === ErrorCode.E_BUDGET_CAP ? 'budget_cap' : 'spend_limit';
     }
     const submission = end.kind === 'submitted' ? end.answer : null;
     const record: TrialRecord = {
