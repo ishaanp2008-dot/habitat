@@ -1,0 +1,26 @@
+[
+  {
+    "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000098677.json",
+    "cursor": "-",
+    "fetchedOn": "2026-12-01",
+    "sourceSha256": "7501cfdd15d68866998be7a87bf8fabca8e5ee8549bafd0e481af3c7d4b1cbe1",
+    "sha256": "2fb68a6ecc84f23b8223af71cac2f87bd374721bbe9a48c41bf15c50a560430f",
+    "cutterVersion": 1
+  },
+  {
+    "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000320193.json",
+    "cursor": "-",
+    "fetchedOn": "2026-12-01",
+    "sourceSha256": "f085735b4d08fb116ade18d24247ffabe11df8eb52eae6556b165831f15ef1ad",
+    "sha256": "95d3d88f576e8943c715d96f8e79d839c5c8155aabeda538262da7c130198e42",
+    "cutterVersion": 1
+  },
+  {
+    "url": "https://data.sec.gov/submissions/CIK0000320193.json",
+    "cursor": "-",
+    "fetchedOn": "2026-12-01",
+    "sourceSha256": "95b0bef148eafeb55d8fc01177b707965164736430543ffe76386822d39c949f",
+    "sha256": "839346eac798f377a847e9d4c1978b450c0c72dd37d3ed66d49d41540593e789",
+    "cutterVersion": 1
+  }
+]
