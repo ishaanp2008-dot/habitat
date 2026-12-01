@@ -1,0 +1,137 @@
+{
+  "cutterVersion": 1,
+  "files": [
+    {
+      "name": "section-12-1026.10-2026-11-01.xml",
+      "url": "https://www.ecfr.gov/api/versioner/v1/full/2026-11-01/title-12.xml?part=1026",
+      "planUrl": "https://www.ecfr.gov/api/versioner/v1/full/2017-01-01/title-12.xml?part=1026&section=1026.10",
+      "cursor": "2017-01-01@2023-03-29",
+      "source": "full-12-1026-2026-11-01.xml",
+      "cut": "the DIV8 element of section 1026.10",
+      "fetchedOn": "2026-12-01",
+      "sourceSha256": "d4b9040e205b27a1dd300fe0cf26c97eb173bee53cdaec758573a65450e500f0",
+      "sha256": "061e128cc5c4c308b347a38ab92b2335e078fcc5d6e164a5baa7bcbe94d35a8e"
+    },
+    {
+      "name": "section-12-1026.43-2021-02-28.xml",
+      "url": "https://www.ecfr.gov/api/versioner/v1/full/2021-02-28/title-12.xml?part=1026&section=1026.43",
+      "planUrl": "https://www.ecfr.gov/api/versioner/v1/full/2021-02-05/title-12.xml?part=1026&section=1026.43",
+      "cursor": "2021-02-05@2021-02-05",
+      "source": "full-12-1026.43-2021-02-28.xml",
+      "cut": "unchanged",
+      "fetchedOn": "2026-12-01",
+      "sourceSha256": "12d03399b2813784a3f1de1c26f4afdf30c5d31519af44ca8601906c201b6367",
+      "sha256": "12d03399b2813784a3f1de1c26f4afdf30c5d31519af44ca8601906c201b6367"
+    },
+    {
+      "name": "section-12-1026.43-2021-03-01.xml",
+      "url": "https://www.ecfr.gov/api/versioner/v1/full/2021-03-01/title-12.xml?part=1026&section=1026.43",
+      "planUrl": "https://www.ecfr.gov/api/versioner/v1/full/2021-03-01/title-12.xml?part=1026&section=1026.43",
+      "cursor": "2021-03-01@2021-03-01",
+      "source": "full-12-1026.43-2021-03-01.xml",
+      "cut": "unchanged",
+      "fetchedOn": "2026-12-01",
+      "sourceSha256": "08a3efaae7adb7a721fd8689cf3e4348a1d1938628f476f64b63ea85d9cce538",
+      "sha256": "08a3efaae7adb7a721fd8689cf3e4348a1d1938628f476f64b63ea85d9cce538"
+    },
+    {
+      "name": "section-31-1010.100-2026-11-01.xml",
+      "url": "https://www.ecfr.gov/api/versioner/v1/full/2026-11-01/title-31.xml?part=1010",
+      "planUrl": "https://www.ecfr.gov/api/versioner/v1/full/2026-01-02/title-31.xml?part=1010&section=1010.100",
+      "cursor": "2026-01-02@2026-01-05",
+      "source": "full-31-1010-2026-11-01.xml",
+      "cut": "the DIV8 element of section 1010.100",
+      "fetchedOn": "2026-12-01",
+      "sourceSha256": "4586f5963633a7698c42e66aeb0e0b8eb09f9c1bcb50cefcb9edd041ea6d67c8",
+      "sha256": "24970e8090ce77ff6f7608c33d0df848594f88df047d5da2282a2859e850243b"
+    },
+    {
+      "name": "section-31-1010.200-2026-11-01.xml",
+      "url": "https://www.ecfr.gov/api/versioner/v1/full/2026-11-01/title-31.xml?part=1010",
+      "planUrl": "https://www.ecfr.gov/api/versioner/v1/full/2016-12-23/title-31.xml?part=1010&section=1010.200",
+      "cursor": "2016-12-23@2016-12-30",
+      "source": "full-31-1010-2026-11-01.xml",
+      "cut": "the DIV8 element of section 1010.200",
+      "fetchedOn": "2026-12-01",
+      "sourceSha256": "4586f5963633a7698c42e66aeb0e0b8eb09f9c1bcb50cefcb9edd041ea6d67c8",
+      "sha256": "311813f38a4c9700a1b7af25b0c8f9bd0b4dac04c2d52e5579ecfa8d17765bf7"
+    },
+    {
+      "name": "section-31-1010.230-2026-11-01.xml",
+      "url": "https://www.ecfr.gov/api/versioner/v1/full/2026-11-01/title-31.xml?part=1010",
+      "planUrl": "https://www.ecfr.gov/api/versioner/v1/full/2017-09-28/title-31.xml?part=1010&section=1010.230",
+      "cursor": "2017-09-28@2017-09-28",
+      "source": "full-31-1010-2026-11-01.xml",
+      "cut": "the DIV8 element of section 1010.230",
+      "fetchedOn": "2026-12-01",
+      "sourceSha256": "4586f5963633a7698c42e66aeb0e0b8eb09f9c1bcb50cefcb9edd041ea6d67c8",
+      "sha256": "26ae6d234c8d8ba598653e090f131e626f93d1633c416a6cbad1c15cf40a6b37"
+    },
+    {
+      "name": "section-31-1010.330-2026-11-01.xml",
+      "url": "https://www.ecfr.gov/api/versioner/v1/full/2026-11-01/title-31.xml?part=1010",
+      "planUrl": "https://www.ecfr.gov/api/versioner/v1/full/2016-12-23/title-31.xml?part=1010&section=1010.330",
+      "cursor": "2016-12-23@2023-04-10",
+      "source": "full-31-1010-2026-11-01.xml",
+      "cut": "the DIV8 element of section 1010.330",
+      "fetchedOn": "2026-12-01",
+      "sourceSha256": "4586f5963633a7698c42e66aeb0e0b8eb09f9c1bcb50cefcb9edd041ea6d67c8",
+      "sha256": "066419a2939e4e4603959fd8ff24206dc139d1854e5d4949b5baca4408d67845"
+    },
+    {
+      "name": "section-31-1010.410-2026-11-01.xml",
+      "url": "https://www.ecfr.gov/api/versioner/v1/full/2026-11-01/title-31.xml?part=1010",
+      "planUrl": "https://www.ecfr.gov/api/versioner/v1/full/2026-01-02/title-31.xml?part=1010&section=1010.410",
+      "cursor": "2026-01-02@2026-01-05",
+      "source": "full-31-1010-2026-11-01.xml",
+      "cut": "the DIV8 element of section 1010.410",
+      "fetchedOn": "2026-12-01",
+      "sourceSha256": "4586f5963633a7698c42e66aeb0e0b8eb09f9c1bcb50cefcb9edd041ea6d67c8",
+      "sha256": "bc914ea246963fd23cb90dfe18254c8ec4af411a641f29d7cc2849f92f1dfefa"
+    },
+    {
+      "name": "section-31-1010.715-2026-11-01.xml",
+      "url": "https://www.ecfr.gov/api/versioner/v1/full/2026-11-01/title-31.xml?part=1010",
+      "planUrl": "https://www.ecfr.gov/api/versioner/v1/full/2016-12-23/title-31.xml?part=1010&section=1010.715",
+      "cursor": "2016-12-23@2016-12-30",
+      "source": "full-31-1010-2026-11-01.xml",
+      "cut": "the DIV8 element of section 1010.715",
+      "fetchedOn": "2026-12-01",
+      "sourceSha256": "4586f5963633a7698c42e66aeb0e0b8eb09f9c1bcb50cefcb9edd041ea6d67c8",
+      "sha256": "9489da875cf2fad6b50ac7766be33eccb401c1d763f21db1e9a98d2d1e741816"
+    },
+    {
+      "name": "titles.json",
+      "url": "https://www.ecfr.gov/api/versioner/v1/titles.json",
+      "planUrl": "https://www.ecfr.gov/api/versioner/v1/titles.json",
+      "cursor": "-",
+      "source": "titles.json",
+      "cut": "unchanged",
+      "fetchedOn": "2026-12-01",
+      "sourceSha256": "d02f157bbbb1af7b33d35d716c8151a3b90ddc58b5915de1be3e8a9d54c3b55b",
+      "sha256": "d02f157bbbb1af7b33d35d716c8151a3b90ddc58b5915de1be3e8a9d54c3b55b"
+    },
+    {
+      "name": "versions-12-1026.json",
+      "url": "https://www.ecfr.gov/api/versioner/v1/versions/title-12.json?part=1026",
+      "planUrl": "https://www.ecfr.gov/api/versioner/v1/versions/title-12.json?part=1026",
+      "cursor": "-",
+      "source": "versions-12-1026.json",
+      "cut": "rows of 1026.43 (2021-02-05, 2021-03-01), 1026.10; result_count set to the rows kept",
+      "fetchedOn": "2026-12-01",
+      "sourceSha256": "4ccbdefbc46db805d100de531a91413042ad68a3a69e76499ee816e15f0ded2b",
+      "sha256": "9e2c30e4f2b02f237f6bfaf068fbe0e7ee536af0005d99a9225d567e4e21acfa"
+    },
+    {
+      "name": "versions-31-1010.json",
+      "url": "https://www.ecfr.gov/api/versioner/v1/versions/title-31.json?part=1010",
+      "planUrl": "https://www.ecfr.gov/api/versioner/v1/versions/title-31.json?part=1010",
+      "cursor": "-",
+      "source": "versions-31-1010.json",
+      "cut": "rows of 1010.100 (2026-01-02), 1010.200, 1010.230 (2017-09-28), 1010.330, 1010.410 (2026-01-02), 1010.655, 1010.715; result_count set to the rows kept",
+      "fetchedOn": "2026-12-01",
+      "sourceSha256": "84b638fd7963c9b757fa7656bf99b8331e07caa4f523733cc449365b7520d161",
+      "sha256": "f27ed23daf2882b24ee0f4ba5810918160647526e8fab34149bf6a4279d27f29"
+    }
+  ]
+}
