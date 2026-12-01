@@ -54,8 +54,17 @@ const recordId = z
 /** A snapshot id in full (64 hex) or short (its first 12); the server resolves the short form. */
 const snapshotRef = z.string().regex(/^[0-9a-f]{12}(?:[0-9a-f]{52})?$/);
 
-const knownFact = z.union([z.enum(['latest', 'as_reported']), isoDate]).default('latest');
-const knownPassage = z.union([z.literal('latest'), isoDate]).default('latest');
+// A union that fails reports only "Invalid input"; each says what it accepts instead.
+const knownFact = z
+  .union([z.enum(['latest', 'as_reported']), isoDate], {
+    error: 'expected latest, as_reported or a calendar date YYYY-MM-DD',
+  })
+  .default('latest');
+const knownPassage = z
+  .union([z.literal('latest'), isoDate], {
+    error: 'expected latest or a calendar date YYYY-MM-DD',
+  })
+  .default('latest');
 const maxTokens = z.int().min(MIN_TOKENS).max(MAX_TOKENS_CEILING).default(DEFAULT_MAX_TOKENS);
 const names = z.array(text).min(1).max(MAX_FACT_CELLS);
 
@@ -207,8 +216,8 @@ export const TOOLS = [
   {
     name: 'habitat_status',
     description:
-      'The snapshot served, coverage per company and regulation part, and when each source was ' +
-      'last checked.',
+      'The snapshot served, coverage per company and regulation part, and whether dense search ' +
+      'is available.',
     inputSchema: statusInput,
   },
 ] as const satisfies readonly ToolDefinition[];

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { ANSWERABLE_OUTCOMES, BENCH_CANARY, taskSchema, UNANSWERABLE_OUTCOMES } from './bench.ts';
+import {
+  ANSWERABLE_OUTCOMES,
+  BENCH_CANARY,
+  taskSchema,
+  TRIAL_LIMIT_CODES,
+  UNANSWERABLE_OUTCOMES,
+  type TrialRecord,
+} from './bench.ts';
+import { ErrorCode } from './errors.ts';
 
 const lookup = {
   id: 'dev-lookup-001',
@@ -48,6 +56,22 @@ describe('task files', () => {
 
   it('reject a task without the canary', () => {
     expect(taskSchema.safeParse({ ...lookup, canary: 'x' }).success).toBe(false);
+  });
+});
+
+describe('trial error codes', () => {
+  it('accept a provider spending limit as an error code of its own', () => {
+    const stopped: TrialRecord['errorCode'] = 'E_SPEND_LIMIT';
+    const codes: readonly string[] = Object.values(ErrorCode);
+    expect(codes).toContain(stopped);
+  });
+
+  it('keep the task limits apart from the error codes', () => {
+    const codes: readonly string[] = Object.values(ErrorCode);
+    for (const limit of TRIAL_LIMIT_CODES) {
+      const recorded: TrialRecord['errorCode'] = limit;
+      expect(codes).not.toContain(recorded);
+    }
   });
 });
 

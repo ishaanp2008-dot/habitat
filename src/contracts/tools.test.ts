@@ -106,6 +106,20 @@ describe('input validation', () => {
     ).toBe(true);
   });
 
+  it('says what a knowledge bound accepts when it is neither a keyword nor a real date', () => {
+    const message = (result: { error?: { issues: readonly { message: string }[] } }) =>
+      result.error?.issues.map((issue) => issue.message);
+    for (const known of ['yesterday', '2023-02-30']) {
+      expect(message(searchInput.safeParse({ query: 'x', known }))).toEqual([
+        'expected latest or a calendar date YYYY-MM-DD',
+      ]);
+      const facts = { entities: ['a'], metrics: ['b'], periods: ['c'], known };
+      expect(message(factsInput.safeParse(facts))).toEqual([
+        'expected latest, as_reported or a calendar date YYYY-MM-DD',
+      ]);
+    }
+  });
+
   it('rejects unknown keys, so a misspelt parameter is never silently ignored', () => {
     expect(issueCodes(statusInput.safeParse({ snapshots: 'abc' }))).toEqual(['unrecognized_keys']);
     expect(searchInput.safeParse({ query: 'x', maxTokens: 100 }).success).toBe(false);

@@ -80,8 +80,17 @@ export interface ConceptDraft {
   readonly key: ConceptId;
   readonly label: string | null;
   readonly description: string | null;
-  /** The newest `filed` date in the companyfacts file the concept was read from. */
+  /**
+   * 1 January of the year of the newest `filed` date in the companyfacts file the concept was read
+   * from (`conceptAsOf`). The year bucket keeps a refresh within a year from minting a new version
+   * of every concept a company reports.
+   */
   readonly asOf: IsoDate;
+}
+
+/** The `asOf` of a concept read from a companyfacts file whose newest `filed` date is `newestFiled`. */
+export function conceptAsOf(newestFiled: IsoDate): IsoDate {
+  return `${newestFiled.slice(0, 4)}-01-01` as IsoDate;
 }
 
 /**
@@ -185,7 +194,11 @@ export interface CoverageDraft {
   readonly to: IsoDate | null;
   /** For `sec_xbrl`, `firstAccession`; otherwise empty. */
   readonly detail: readonly (readonly [string, string])[];
-  /** The `asOf` of the coverage's entity. */
+  /**
+   * From content, never the clock. `member`: the corpus file's `asOf` date at midnight UTC.
+   * `sec_xbrl`: the `asOf` of the entity version read from the same submissions file.
+   * `ecfr_part`: `to` (the title's `up_to_date_as_of`) at midnight UTC.
+   */
   readonly asOf: IsoTimestamp;
 }
 

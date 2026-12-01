@@ -170,6 +170,12 @@ export interface TrialTiming {
   readonly toolMs: number;
 }
 
+/** The per-task limits a trial can reach, as recorded when it ends `limit_hit`. */
+export const TRIAL_LIMIT_CODES = ['limit_requests', 'limit_wall', 'limit_tokens'] as const;
+
+/** What a trial record carries when it ends `error` or `limit_hit`. */
+export type TrialErrorCode = ErrorCode | (typeof TRIAL_LIMIT_CODES)[number];
+
 /** The result of one task in one arm in one trial: what scoring and statistics read. */
 export interface TrialRecord {
   readonly task: string;
@@ -185,8 +191,12 @@ export interface TrialRecord {
   readonly requests: number;
   readonly toolCalls: readonly (readonly [string, number])[];
   readonly timing: TrialTiming;
-  /** Set when `outcome` is `error` or `limit_hit`. */
-  readonly errorCode: ErrorCode | 'limit_requests' | 'limit_wall' | 'limit_tokens' | null;
+  /**
+   * Set when `outcome` is `error` or `limit_hit`. `E_BUDGET_CAP` marks a request the run's own
+   * spending cap kept from starting, `E_SPEND_LIMIT` a request the provider refused at the
+   * account's spending limit, and `E_MODEL` a failure or refusal of the model.
+   */
+  readonly errorCode: TrialErrorCode | null;
 }
 
 /**

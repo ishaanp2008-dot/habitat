@@ -10,6 +10,7 @@ import type {
   Sha256Hex,
 } from './ids.ts';
 import {
+  conceptAsOf,
   IDENTITY_FIELDS,
   MANIFEST_FIELDS,
   RECORD_KINDS,
@@ -39,7 +40,7 @@ const samples: { readonly [K in RecordKind]: DraftOf[K] } = {
     key: 'us-gaap:Revenues' as ConceptId,
     label: 'Revenues',
     description: null,
-    asOf: '2023-11-03' as IsoDate,
+    asOf: '2023-01-01' as IsoDate,
   },
   filing: {
     accession: '0000320193-23-000106' as Accession,
@@ -97,6 +98,15 @@ describe('identity fields', () => {
       recordsDigest: 'c'.repeat(64) as Sha256Hex,
     };
     expect([...MANIFEST_FIELDS].sort()).toEqual(Object.keys(manifest).sort());
+  });
+});
+
+describe('conceptAsOf', () => {
+  it('is 1 January of the newest filed year, so a refresh within a year keeps the version', () => {
+    expect(conceptAsOf('2023-11-03' as IsoDate)).toBe('2023-01-01');
+    expect(conceptAsOf('2023-01-01' as IsoDate)).toBe('2023-01-01');
+    expect(conceptAsOf('2023-12-31' as IsoDate)).toBe(conceptAsOf('2023-02-14' as IsoDate));
+    expect(conceptAsOf('2024-01-02' as IsoDate)).toBe('2024-01-01');
   });
 });
 

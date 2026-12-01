@@ -8,6 +8,12 @@ describe('error codes', () => {
       expect(code).toMatch(/^E_[A-Z0-9_]+$/);
     }
   });
+
+  it('include the codes for a regressed eCFR versions list and a provider spending limit', () => {
+    const codes: readonly string[] = Object.values(ErrorCode);
+    expect(codes).toContain('E_ECFR_LIST_REGRESSED');
+    expect(codes).toContain('E_SPEND_LIMIT');
+  });
 });
 
 describe('not-found codes', () => {

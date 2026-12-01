@@ -27,7 +27,7 @@ import type {
 } from './records.ts';
 
 /** The version of `src/store/schema.sql`, stored under `schema_version` in its `meta` table. */
-export const STORE_SCHEMA_VERSION = 1;
+export const STORE_SCHEMA_VERSION = 2;
 
 /**
  * The knowledge bound of a read. A date `K` means the end of that day: a record counts when its
@@ -42,8 +42,9 @@ export type KnownDate = IsoDate | 'latest';
 /**
  * How an assertion relates to the head before it, in the order a group is read. `first` is the
  * first assertion. The others are tested in this order and the first that holds applies:
- * `confirmed` (equal decimals), `rounding` (one equals the other rounded to fewer significant
- * digits; the head keeps the more precise value), `rescaled` (a ratio near 1,000, 1,000,000 or
+ * `confirmed` (equal decimals), `rounding` (one equals the other rounded half away from zero to
+ * fewer significant digits, and the one with fewer significant digits has at least two; the head
+ * keeps the more precise value), `rescaled` (a ratio near 1,000, 1,000,000 or
  * 1,000,000,000, or near an integer split factor for share units; the head moves), `changed`
  * (anything else; the head moves).
  */
@@ -71,7 +72,10 @@ export interface SlotLabel {
   readonly check: LabelCheck;
 }
 
-/** The labels of one entity's slots, replacing any it had. */
+/**
+ * The labels of one entity's slots: the whole set, which applies from the commit that writes it
+ * until a later commit writes another. Snapshots of earlier commits keep the set they had.
+ */
 export interface EntityLabels {
   readonly entity: EntityKey;
   readonly labels: readonly SlotLabel[];
@@ -164,6 +168,9 @@ export type PassageRead =
 
 /**
  * A full-text query. `terms` are stems from `lexicalTerms`, at most 16, joined with AND or OR.
+ * Each term is matched as an FTS5-indexed stem and never stemmed again: Porter stemming is not
+ * idempotent, so the term `apprais` (the stem of "appraisals") matches "appraisals" even though
+ * FTS5 would stem the query word `apprais` to `apprai`.
  * `at` null searches the versions in force at each part's `up_to_date_as_of` under latest
  * knowledge; otherwise the versions `passageAt` selects at that valid date and knowledge bound.
  */
@@ -186,7 +193,10 @@ export interface ChunkHit {
   readonly score: number;
 }
 
-/** A full-text query over concept labels and descriptions, limited to concepts `entity` reports when set. */
+/**
+ * A full-text query over concept labels and descriptions, limited to concepts `entity` reports
+ * when set. `terms` are matched as FTS5-indexed stems, as in `ChunkQuery`.
+ */
 export interface ConceptQuery {
   readonly terms: readonly string[];
   readonly mode: 'and' | 'or';
@@ -224,6 +234,13 @@ export interface ChunkVectors {
   readonly chunks: readonly number[];
   readonly vectors: Float32Array;
 }
+
+/**
+ * The `SourceState.detail` key of the `ecfr` source that records whether the newest `titles.json`
+ * fetched reported an import in progress: the value `true` while it does, `false` otherwise.
+ * `buildSnapshot` refuses with `E_ECFR_IMPORT_IN_PROGRESS` while the value is `true`.
+ */
+export const ECFR_IMPORT_IN_PROGRESS_DETAIL = 'ecfr:import_in_progress';
 
 /** What a source last reported about itself. `checkedAt` is wall-clock time and is served only by status. */
 export interface SourceState {
@@ -280,7 +297,13 @@ export interface StoreReader {
   lexicalTerms(text: string): readonly string[];
   /** Chunks matching the query, ordered by `(score rounded to 6 decimals descending, chunk)`. */
   searchChunks(query: ChunkQuery): readonly ChunkHit[];
-  /** Concepts matching the query, ordered by `(score rounded to 6 decimals descending, concept)`. */
+  /**
+   * Concepts matching the query, ordered by `(score rounded to 6 decimals descending, concept)`.
+   * Each concept key is indexed once, with the text of its current version among the rows the
+   * database holds. A hit always carries the text of the key's current version at this snapshot: a
+   * key whose indexed text is from a later version (possible only in the working store) is not
+   * found.
+   */
   searchConcepts(query: ConceptQuery): readonly ConceptHit[];
   /** The vectors of `model`, or undefined when none were written for this snapshot. */
   chunkVectors(model: string): ChunkVectors | undefined;
@@ -289,7 +312,8 @@ export interface StoreReader {
 
 /**
  * One ingest commit: the drafts a normalizer produced for some units, plus what is derived from
- * them. Labels replace the listed entities' labels; chunks are added once per `(passage, n)`.
+ * them. Each entry of `labels` is the listed entity's whole set of labels from this commit on;
+ * entities not listed keep theirs. Chunks are added once per `(passage, n)`.
  */
 export interface CommitBatch {
   readonly source: SourceId;

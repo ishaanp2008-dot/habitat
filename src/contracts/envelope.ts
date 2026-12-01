@@ -229,7 +229,11 @@ export interface CoverageStatus {
   readonly to: IsoDate | null;
 }
 
-/** When a source was last checked. The only wall-clock time Habitat serves. */
+/**
+ * When a source was last checked. The only wall-clock time Habitat serves, and only over HTTP
+ * (`/v1/status`): the MCP `habitat_status` tool sends `checkedAt: null` for every source, so an
+ * agent is never shown a check time.
+ */
 export interface SourceStatus {
   readonly source: SourceId;
   readonly normalizerVersion: number;

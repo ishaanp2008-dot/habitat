@@ -22,6 +22,12 @@ export const ErrorCode = {
   E_SNAPSHOT_AMBIGUOUS: 'E_SNAPSHOT_AMBIGUOUS',
   /** A snapshot file's recomputed ids, digest or manifest do not match what it claims. */
   E_SNAPSHOT_INVALID: 'E_SNAPSHOT_INVALID',
+  /**
+   * A snapshot file was built by other code: its manifest's encoding version, chunker version,
+   * metric map hash or a normalizer version differs from the running code's, so `serve` and `mcp`
+   * refuse to read it.
+   */
+  E_SNAPSHOT_CODE_MISMATCH: 'E_SNAPSHOT_CODE_MISMATCH',
   /** The working store or a snapshot file could not be opened or written. */
   E_STORE: 'E_STORE',
   /** Fetched bytes do not have the shape the source's parser expects; the message names the path. */
@@ -42,12 +48,23 @@ export const ErrorCode = {
   E_SEC_ACCESSION_MISSING: 'E_SEC_ACCESSION_MISSING',
   /** `fy` or `fp` varies among the facts of one accession. */
   E_SEC_FISCAL_VARIES: 'E_SEC_FISCAL_VARIES',
-  /** The eCFR reports an import in progress; nothing is committed until it ends. */
+  /**
+   * The eCFR reports an import in progress; nothing is committed, and no snapshot is built, until
+   * it ends.
+   */
   E_ECFR_IMPORT_IN_PROGRESS: 'E_ECFR_IMPORT_IN_PROGRESS',
   /** A key in an eCFR versions list has no fetched observation, so the section cannot be normalized. */
   E_ECFR_INCOMPLETE_CHAIN: 'E_ECFR_INCOMPLETE_CHAIN',
+  /**
+   * The applying eCFR versions list of a part lacks a row another logged list of the part has,
+   * adds a row not issued after that list's `latest_issue_date`, or has another floor. The part
+   * and its sections fail; the fix is a rebuild into a new data directory.
+   */
+  E_ECFR_LIST_REGRESSED: 'E_ECFR_LIST_REGRESSED',
   /** A benchmark request was not started because it could cross the spending cap. */
   E_BUDGET_CAP: 'E_BUDGET_CAP',
+  /** The model provider refused a request because the account reached its spending limit. */
+  E_SPEND_LIMIT: 'E_SPEND_LIMIT',
   /** A model call failed after the retries allowed, or the model stopped with a refusal. */
   E_MODEL: 'E_MODEL',
 } as const;
@@ -120,7 +137,11 @@ export interface NotFoundDetail {
   readonly outside_corpus: { readonly nearNames: readonly EntityCandidate[] };
   /** The coverage floor the request fell before. */
   readonly before_coverage: { readonly floor: IsoDate };
-  /** The last date held: the latest report date of the company, or the part's `up_to_date_as_of`. */
+  /**
+   * The last date held: the latest report date of the company, or the part's `up_to_date_as_of`.
+   * For a read bounded by a knowledge date `K`, of a period the snapshot holds but nothing filed by
+   * `K` reports, it is `K` itself: the bound is where coverage stops for that read.
+   */
   readonly after_coverage: { readonly lastDate: IsoDate };
   /** The period exists for the company, but no candidate tag holds a value for it in companyfacts. */
   readonly not_tagged_in_source: { readonly tagsTried: readonly ConceptId[] };
