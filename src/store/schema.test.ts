@@ -74,7 +74,17 @@ const expectedColumns: Readonly<Record<string, readonly string[]>> = {
   coverage: ['id', 'scope', 'kind', 'from_date', 'to_date', 'detail', 'as_of', 'seq'],
   commit_log: ['seq', 'source', 'added'],
   snapshot: ['id', 'seq', 'manifest', 'published'],
-  period_label: ['slot', 'entity', 'fiscal_year', 'class', 'quarter', 'basis', 'label_check'],
+  label_set: ['entity', 'seq'],
+  period_label: [
+    'slot',
+    'seq',
+    'entity',
+    'fiscal_year',
+    'class',
+    'quarter',
+    'basis',
+    'label_check',
+  ],
   chunk: ['rowid', 'passage', 'n', 'heading', 'text', 'tokens'],
   chunk_vec: ['model', 'passage', 'n', 'v'],
   fetch_log: ['url', 'cursor', 'fetched_at', 'status', 'blob'],
@@ -272,18 +282,44 @@ describe('binding rules for node:sqlite', () => {
   it('refuses an instant label without a quarter and a duration label with one', () => {
     withSchema((db) => {
       const insert = db.prepare(
-        'INSERT INTO period_label (slot, entity, fiscal_year, class, quarter, basis, label_check) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO period_label (slot, seq, entity, fiscal_year, class, quarter, basis, label_check) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       );
       const entity = 'sec:cik:0000320193';
+      db.prepare('INSERT INTO label_set (entity, seq) VALUES (?, ?)').run(entity, 1n);
       for (const byte of [1, 2, 3, 4]) {
         insertSlot(db, hexId(byte));
       }
       expect(() =>
-        insert.run(hexId(1), entity, 2023n, 'instant', null, 'anchored', 'agrees'),
+        insert.run(hexId(1), 1n, entity, 2023n, 'instant', null, 'anchored', 'agrees'),
       ).toThrow();
-      expect(() => insert.run(hexId(2), entity, 2023n, 'FY', 4n, 'anchored', 'agrees')).toThrow();
-      insert.run(hexId(3), entity, 2023n, 'instant', 4n, 'anchored', 'agrees');
-      insert.run(hexId(4), entity, 2023n, 'FY', null, 'anchored', 'agrees');
+      expect(() =>
+        insert.run(hexId(2), 1n, entity, 2023n, 'FY', 4n, 'anchored', 'agrees'),
+      ).toThrow();
+      insert.run(hexId(3), 1n, entity, 2023n, 'instant', 4n, 'anchored', 'agrees');
+      insert.run(hexId(4), 1n, entity, 2023n, 'FY', null, 'anchored', 'agrees');
+    });
+  });
+
+  it('keeps one label per slot and set, and refuses a label of a set that was not written', () => {
+    withSchema((db) => {
+      const insert = db.prepare(
+        'INSERT INTO period_label (slot, seq, entity, fiscal_year, class, quarter, basis, label_check) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      );
+      const entity = 'sec:cik:0000320193';
+      insertSlot(db, hexId(1));
+      const set = db.prepare('INSERT INTO label_set (entity, seq) VALUES (?, ?)');
+      set.run(entity, 1n);
+      set.run(entity, 2n);
+      insert.run(hexId(1), 1n, entity, 2023n, 'FY', null, 'anchored', 'agrees');
+      // The same slot in a later set may carry another label.
+      insert.run(hexId(1), 2n, entity, 2024n, 'FY', null, 'extrapolated', 'unchecked');
+      expect(() =>
+        insert.run(hexId(1), 2n, entity, 2023n, 'FY', null, 'anchored', 'agrees'),
+      ).toThrow();
+      expect(() =>
+        insert.run(hexId(1), 3n, entity, 2023n, 'FY', null, 'anchored', 'agrees'),
+      ).toThrow();
+      expect(() => set.run(entity, 0n)).toThrow();
     });
   });
 });

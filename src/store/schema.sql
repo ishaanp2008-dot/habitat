@@ -9,7 +9,7 @@ CREATE TABLE meta (
   value TEXT NOT NULL
 ) WITHOUT ROWID, STRICT;
 
-INSERT INTO meta (key, value) VALUES ('schema_version', '1');
+INSERT INTO meta (key, value) VALUES ('schema_version', '2');
 
 -- Record tables. Append-only: a row is inserted once by id and never updated or deleted.
 -- seq is the working-store commit that added the row; it is not part of any id.
@@ -117,18 +117,30 @@ CREATE TABLE snapshot (
 
 -- Derived tables. Pure functions of the record tables; never part of an id.
 
--- Fiscal labels computed from slot dates. quarter is set exactly for instants.
+-- Fiscal labels computed from slot dates, kept per commit so that every snapshot reads its own.
+-- label_set lists each (entity, seq) at which the entity's whole set of labels was written; a read
+-- of snapshot n uses, per entity, the set with the greatest seq <= n. A set may be empty.
+CREATE TABLE label_set (
+  entity TEXT NOT NULL,
+  seq INTEGER NOT NULL CHECK (seq >= 1),
+  PRIMARY KEY (entity, seq)
+) WITHOUT ROWID, STRICT;
+
+-- One label of one set. quarter is set exactly for instants.
 CREATE TABLE period_label (
-  slot BLOB PRIMARY KEY REFERENCES slot (id),
+  slot BLOB NOT NULL REFERENCES slot (id),
+  seq INTEGER NOT NULL,
   entity TEXT NOT NULL,
   fiscal_year INTEGER NOT NULL,
   class TEXT NOT NULL CHECK (class IN ('FY', 'Q1', 'Q2', 'Q3', 'Q4', 'H1', '9M', 'instant')),
   quarter INTEGER CHECK (quarter BETWEEN 1 AND 4),
   basis TEXT NOT NULL CHECK (basis IN ('anchored', 'extrapolated')),
   label_check TEXT NOT NULL CHECK (label_check IN ('agrees', 'disagrees', 'unchecked')),
+  PRIMARY KEY (slot, seq),
+  FOREIGN KEY (entity, seq) REFERENCES label_set (entity, seq),
   CHECK ((class = 'instant') = (quarter IS NOT NULL))
 ) WITHOUT ROWID, STRICT;
-CREATE INDEX label_lookup ON period_label (entity, fiscal_year, class);
+CREATE INDEX label_lookup ON period_label (entity, seq, fiscal_year, class);
 
 -- Search units cut from passage versions. rowid is the chunk number search results carry.
 CREATE TABLE chunk (
@@ -153,7 +165,9 @@ CREATE VIRTUAL TABLE chunk_fts USING fts5 (
 -- Document frequency per stem, for the stop list of stems found in most chunks.
 CREATE VIRTUAL TABLE chunk_fts_vocab USING fts5vocab (chunk_fts, 'row');
 
--- Full-text index over the current version of each concept.
+-- Full-text index over concepts: exactly one row per concept key, holding the current version
+-- (greatest (as_of, id)) among the concept rows of this database. The writer replaces a key's row
+-- when a commit brings a newer version.
 CREATE VIRTUAL TABLE concept_fts USING fts5 (
   key UNINDEXED,
   label,

@@ -14,9 +14,11 @@ import {
   passage,
   passageDraft,
   slot,
+  tempDir,
   unwrap,
 } from './testing.ts';
-import type { WorkingStore } from './working.ts';
+import { storeInternals, type WorkingStore } from './working.ts';
+import { buildSnapshot, openSnapshot } from './snapshot.ts';
 
 const open: WorkingStore[] = [];
 afterEach(() => {
@@ -191,6 +193,16 @@ describe('searchChunks', () => {
     expect(reader.searchChunks(query(['escrow" OR "incom']))).toEqual([]);
     expect(reader.searchChunks(query(['incom'], { limit: 0 }))).toEqual([]);
   });
+
+  it('matches each term as the indexed stem, without stemming it again', () => {
+    const { reader } = textStore();
+    const at = { validAt: '2020-06-01' as IsoDate, known: 'latest' as const };
+    // The indexed stem of "Appraisals" is apprais; FTS5 would stem the word apprais to apprai.
+    expect(reader.searchChunks(query(['apprais'], { at })).map((h) => h.text)).toEqual([
+      removedBefore.text,
+    ]);
+    expect(reader.searchChunks(query(['apprai'], { at }))).toEqual([]);
+  });
 });
 
 describe('searchConcepts', () => {
@@ -237,5 +249,49 @@ describe('searchConcepts', () => {
     expect(search(['asset'])).toEqual([concept('Assets'), `entity:${concept('Assets')}`]);
     expect(search(['asset'], company(2))).toEqual([concept('Assets')]);
     expect(reader.searchConcepts({ terms: [], mode: 'and', limit: 5, entity: null })).toEqual([]);
+  });
+
+  it('index one row per concept key, replaced only by a newer version', () => {
+    const s = store();
+    const version = (label: string, asOf: string): Draft => ({
+      kind: 'concept',
+      record: { key: concept('Revenues'), label, description: null, asOf: asOf as IsoDate },
+    });
+    unwrap(s.commit(batch([version('Net sales', '2023-01-01')])));
+    unwrap(s.commit(batch([version('Revenues', '2024-01-01')])));
+    // An older version committed later is stored but does not become the indexed text.
+    unwrap(s.commit(batch([version('Turnover', '2022-01-01')])));
+    const db = storeInternals.get(s)?.db;
+    expect(db?.prepare('SELECT key, label FROM concept_fts').all()).toEqual([
+      { key: concept('Revenues'), label: 'Revenues' },
+    ]);
+    const reader = unwrap(s.reader());
+    const found = (r: StoreReader, word: string) =>
+      r
+        .searchConcepts({ terms: r.lexicalTerms(word), mode: 'or', limit: 5, entity: null })
+        .map((h) => h.label);
+    expect(found(reader, 'revenues')).toEqual(['Revenues']);
+    expect(found(reader, 'sales')).toEqual([]);
+    expect(found(reader, 'turnover')).toEqual([]);
+    // A read of commit 1 never returns the text commit 2 indexed: its current version is
+    // 'Net sales', which the working index no longer holds, so the key is not found at all.
+    const first = unwrap(s.reader(1));
+    expect(first.concept(concept('Revenues'))?.label).toBe('Net sales');
+    expect(found(first, 'revenues')).toEqual([]);
+    expect(found(first, 'sales')).toEqual([]);
+    expect(found(unwrap(s.reader(2)), 'revenues')).toEqual(['Revenues']);
+    // A file indexes the current version of its own snapshot.
+    const dir = tempDir();
+    try {
+      const file = unwrap(openSnapshot(unwrap(buildSnapshot(s, 1, dir.path)).path));
+      try {
+        expect(found(file, 'sales')).toEqual(['Net sales']);
+        expect(found(file, 'revenues')).toEqual([]);
+      } finally {
+        file.close();
+      }
+    } finally {
+      dir.remove();
+    }
   });
 });

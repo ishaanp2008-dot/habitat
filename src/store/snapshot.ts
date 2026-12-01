@@ -4,14 +4,14 @@ import { DatabaseSync } from 'node:sqlite';
 import type { HabitatError } from '../contracts/errors.ts';
 import type { SnapshotId, SourceId } from '../contracts/ids.ts';
 import { RECORD_KINDS, type RecordKind } from '../contracts/records.ts';
-import type { StoreReader } from '../contracts/store.ts';
+import { ECFR_IMPORT_IN_PROGRESS_DETAIL, type StoreReader } from '../contracts/store.ts';
 import { toHex } from '../core/hash.ts';
 import { err, ok, type Result } from '../core/result.ts';
 import { StatementCache } from './context.ts';
 import { recordIdBytes, snapshotIdOf } from './identity.ts';
 import { manifestOf, publishedAt, snapshotFromRow } from './manifest.ts';
 import { createReader } from './reader.ts';
-import { recordFromRow, type Row } from './rows.ts';
+import { recordFromRow, text, type Row } from './rows.ts';
 import { checkSchemaVersion, schemaSql, storeError } from './schema.ts';
 import { Stemmer } from './stemmer.ts';
 import { storeInternals, type WorkingStore } from './working.ts';
@@ -40,8 +40,12 @@ const copyStatements = [
   ...['entity', 'concept', 'filing', 'slot', 'assertion', 'passage', 'coverage'].map(
     (kind) => `INSERT INTO out.${kind} SELECT * FROM main.${kind} WHERE seq <= ?1 ORDER BY id`,
   ),
+  // Per entity, only the label set a read of commit n uses.
+  `INSERT INTO out.label_set SELECT entity, max(seq) FROM main.label_set
+   WHERE seq <= ?1 GROUP BY entity ORDER BY entity`,
   `INSERT INTO out.period_label SELECT l.* FROM main.period_label l
-   JOIN main.slot s ON s.id = l.slot WHERE s.seq <= ?1 ORDER BY l.slot`,
+   JOIN out.label_set g ON g.entity = l.entity AND g.seq = l.seq
+   WHERE l.seq <= ?1 ORDER BY l.slot, l.seq`,
   `INSERT INTO out.chunk SELECT c.* FROM main.chunk c
    JOIN main.passage p ON p.id = c.passage WHERE p.seq <= ?1 ORDER BY c.rowid`,
   `INSERT INTO out.chunk_vec SELECT v.* FROM main.chunk_vec v
@@ -63,15 +67,41 @@ const finishStatements = `
   PRAGMA journal_mode = DELETE;
   VACUUM;`;
 
+// Whether the eCFR source state says the newest titles.json fetched reported an import in progress.
+// A detail that is not JSON fails with E_STORE rather than throwing.
+function importInProgress(db: DatabaseSync): Result<boolean, HabitatError> {
+  const row = db.prepare("SELECT detail FROM source_state WHERE source = 'ecfr'").get();
+  if (row === undefined) {
+    return ok(false);
+  }
+  let detail: unknown;
+  try {
+    detail = JSON.parse(text(row, 'detail'));
+  } catch (error) {
+    return err(storeError('the ecfr source_state.detail is not JSON', error));
+  }
+  return ok(
+    Array.isArray(detail) &&
+      detail.some(
+        (pair) =>
+          Array.isArray(pair) && pair[0] === ECFR_IMPORT_IN_PROGRESS_DETAIL && pair[1] === 'true',
+      ),
+  );
+}
+
 /**
  * Writes the snapshot of commit `seq` to `<dir>/<snapshot id>.habitat`: a self-contained database
- * with the record rows of `seq <= n`, the labels of its slots, the chunks and vectors of its
- * passages, a full-text index over exactly those chunks and the current concepts, its one
- * snapshot row, and the source states held at build time. The file is finished with
- * `journal_mode=delete` and `VACUUM`, so it opens read-only with no sidecar files. An existing file
- * of the same name is replaced. Fails with `E_SNAPSHOT_NOT_FOUND` when `seq` is not a commit, or
- * is a commit this store can no longer read exactly because a later batch relabelled slots it can
- * see (see `WorkingStore.reader`), and `E_STORE` when the file cannot be written.
+ * with the record rows of `seq <= n`, the label set of each entity that a read of commit `seq`
+ * uses, the chunks and vectors of its passages, a full-text index over exactly those chunks and the
+ * current concepts, its one snapshot row, and the source states held at build time. The file is
+ * finished with `journal_mode=delete` and `VACUUM`, so it opens read-only with no sidecar files. An
+ * existing file of the same name is replaced. Fails with `E_ECFR_IMPORT_IN_PROGRESS`, writing
+ * nothing, while the `ecfr` source state records an import in progress
+ * (`ECFR_IMPORT_IN_PROGRESS_DETAIL`); with `E_SNAPSHOT_NOT_FOUND` when `seq` is not a commit; and
+ * with `E_STORE` when the file cannot be written or the `ecfr` source state's detail is not JSON.
+ * The labels a read of the latest commit uses can still change through a later batch that adds no
+ * records, which writes its label sets at that commit; rebuild the latest commit's file after such
+ * a batch.
  */
 export function buildSnapshot(
   store: WorkingStore,
@@ -81,6 +111,15 @@ export function buildSnapshot(
   const internals = storeInternals.get(store);
   if (internals === undefined) {
     throw new TypeError('buildSnapshot takes a store returned by openStore');
+  }
+  const importing = importInProgress(internals.db);
+  if (!importing.ok) {
+    return importing;
+  }
+  if (importing.value) {
+    const message =
+      'E_ECFR_IMPORT_IN_PROGRESS: the eCFR reported an import in progress when it was last checked; ingest again after it ends, then build.';
+    return err({ code: 'E_ECFR_IMPORT_IN_PROGRESS', message });
   }
   if (seq === 0) {
     const message = 'E_SNAPSHOT_NOT_FOUND: commit 0 is the empty snapshot, which has no file.';
@@ -139,7 +178,14 @@ function openReadOnly(path: string): Result<DatabaseSync, HabitatError> {
   } catch (error) {
     return err(storeError(`cannot open ${path}`, error));
   }
-  const version = checkSchemaVersion(db);
+  // SQLite opens any file lazily and throws on the first read of one that is not a database, so
+  // the schema check can throw; the handle is closed on every failure so the file stays deletable.
+  let version: Result<void, HabitatError>;
+  try {
+    version = checkSchemaVersion(db);
+  } catch (error) {
+    version = err(storeError(`cannot read ${path} as a snapshot`, error));
+  }
   if (!version.ok) {
     db.close();
     return version;

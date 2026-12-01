@@ -33,6 +33,7 @@ import { sha256, toHex } from '../core/hash.ts';
 import { err, ok, type Result } from '../core/result.ts';
 import type { ReadContext } from './context.ts';
 import { countChanges, foldValues } from './head.ts';
+import { labelSetAt } from './labels.ts';
 import {
   assertionFromRow,
   conceptFromRow,
@@ -208,15 +209,16 @@ export function readGroups(
   concept: ConceptId,
   unit?: string,
 ): PeriodGroup[] {
-  const filter = unit === undefined ? '' : 'AND s.unit = ?4';
+  const filter = unit === undefined ? '' : 'AND s.unit = ?5';
   const params = unit === undefined ? [] : [unit];
   const rows = ctx.statements.all(
-    `SELECT ${slotColumns} FROM slot s LEFT JOIN period_label l ON l.slot = s.id
+    `SELECT ${slotColumns} FROM slot s LEFT JOIN period_label l ON l.slot = s.id AND l.seq = ?4
      WHERE s.entity = ?1 AND s.concept = ?2 AND s.seq <= ?3 ${filter}
      ORDER BY s.unit, s.end_date, s.start_date, s.id`,
     entity,
     concept,
     ctx.seq,
+    labelSetAt(ctx.statements, entity, ctx.seq),
     ...params,
   );
   return buildGroups(rows);
@@ -226,27 +228,31 @@ export function readGroups(
 export function readGroup(ctx: ReadContext, key: PeriodKey): PeriodGroup | undefined {
   const where = 's.entity = ?1 AND s.concept = ?2 AND s.unit = ?3 AND s.seq <= ?4';
   const order = 'ORDER BY s.end_date, s.start_date, s.id';
+  const join = 'period_label l ON l.slot = s.id AND l.seq = ?5';
+  const labelSet = labelSetAt(ctx.statements, key.entity, ctx.seq);
   const { period } = key;
   const rows =
     period.by === 'label'
       ? ctx.statements.all(
-          `SELECT ${slotColumns} FROM slot s JOIN period_label l ON l.slot = s.id
-           WHERE ${where} AND l.fiscal_year = ?5 AND l.class = ?6 AND l.quarter IS ?7 ${order}`,
+          `SELECT ${slotColumns} FROM slot s JOIN ${join}
+           WHERE ${where} AND l.fiscal_year = ?6 AND l.class = ?7 AND l.quarter IS ?8 ${order}`,
           key.entity,
           key.concept,
           key.unit,
           ctx.seq,
+          labelSet,
           BigInt(period.label.fiscalYear),
           period.label.periodClass,
           period.label.periodClass === 'instant' ? BigInt(period.label.quarter) : null,
         )
       : ctx.statements.all(
-          `SELECT ${slotColumns} FROM slot s LEFT JOIN period_label l ON l.slot = s.id
-           WHERE ${where} AND l.slot IS NULL AND s.start_date IS ?5 AND s.end_date = ?6 ${order}`,
+          `SELECT ${slotColumns} FROM slot s LEFT JOIN ${join}
+           WHERE ${where} AND l.slot IS NULL AND s.start_date IS ?6 AND s.end_date = ?7 ${order}`,
           key.entity,
           key.concept,
           key.unit,
           ctx.seq,
+          labelSet,
           period.dates.start,
           period.dates.end,
         );
@@ -375,8 +381,9 @@ const classOrder = (label: FiscalLabel): number => PERIOD_CLASSES.indexOf(label.
 export function readFiscalPeriods(ctx: ReadContext, entity: EntityKey): FiscalPeriod[] {
   const rows = ctx.statements.all(
     `SELECT ${slotColumns} FROM period_label l JOIN slot s ON s.id = l.slot
-     WHERE l.entity = ? AND s.seq <= ? ORDER BY s.end_date, s.start_date, s.id`,
+     WHERE l.entity = ? AND l.seq = ? AND s.seq <= ? ORDER BY s.end_date, s.start_date, s.id`,
     entity,
+    labelSetAt(ctx.statements, entity, ctx.seq),
     ctx.seq,
   );
   const periods = new Map<string, FiscalPeriod>();

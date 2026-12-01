@@ -10,16 +10,15 @@ import type {
   ChunkDraft,
   CommitBatch,
   CommitResult,
-  EntityLabels,
   ManifestVersions,
   SnapshotInfo,
 } from '../contracts/store.ts';
-import { toHex } from '../core/hash.ts';
 import { err, ok, type Result } from '../core/result.ts';
 import type { StatementCache } from './context.ts';
 import { encodeManifest, recordIdBytes, snapshotIdOf } from './identity.ts';
+import { writeLabels } from './labels.ts';
 import { manifestAt, publishedAt } from './manifest.ts';
-import { INSERT_SQL, blob, idBytes, insertParams, int, optInt, text } from './rows.ts';
+import { INSERT_SQL, idBytes, insertParams, int } from './rows.ts';
 
 function conflict(accession: string): HabitatError {
   return {
@@ -28,21 +27,39 @@ function conflict(accession: string): HabitatError {
   };
 }
 
-// A concept version is indexed only when no earlier version of its key has the same text, so a
-// key's index rows stay distinct and a search joins each to at most one current version.
-function indexConcept(statements: StatementCache, draft: Draft & { kind: 'concept' }): void {
-  const { key, label, description } = draft.record;
-  const seen = statements.get1(
-    'SELECT 1 AS seen FROM concept WHERE key = ? AND label IS ? AND description IS ? LIMIT 1',
+// Called after the concept row is inserted. concept_fts holds one row per key, the text of the
+// greatest (as_of, id) stored, so a new version replaces the key's row only when it is that one.
+// The delete scans the whole index (key is UNINDEXED there), so it runs only when the key had a
+// row. Each version that becomes a key's newest therefore costs one pass over every indexed key,
+// and an ingest costs about (such versions) x (keys) row visits. Accepted for v0.1, whose corpus is
+// small; a key-to-rowid table would make the delete a lookup.
+function indexConcept(
+  statements: StatementCache,
+  draft: Draft & { kind: 'concept' },
+  id: Uint8Array,
+): void {
+  const { key, label, description, asOf } = draft.record;
+  const newer = statements.get1(
+    `SELECT 1 AS newer FROM concept
+     WHERE key = ?1 AND (as_of > ?2 OR (as_of = ?2 AND id > ?3)) LIMIT 1`,
     key,
-    label,
-    description,
+    asOf,
+    id,
   );
-  if (seen === undefined) {
-    statements
-      .get('INSERT INTO concept_fts (key, label, description) VALUES (?, ?, ?)')
-      .run(key, label, description);
+  if (newer !== undefined) {
+    return;
   }
+  const held = statements.get1(
+    'SELECT 1 AS held FROM concept WHERE key = ? AND id <> ? LIMIT 1',
+    key,
+    id,
+  );
+  if (held !== undefined) {
+    statements.get('DELETE FROM concept_fts WHERE key = ?').run(key);
+  }
+  statements
+    .get('INSERT INTO concept_fts (key, label, description) VALUES (?, ?, ?)')
+    .run(key, label, description);
 }
 
 interface Inserted {
@@ -74,91 +91,13 @@ function insertDrafts(
         return err(conflict(draft.record.accession));
       }
     }
-    if (draft.kind === 'concept') {
-      indexConcept(statements, draft);
-    }
     statements.get(INSERT_SQL[draft.kind]).run(...insertParams(draft, id, seq));
+    if (draft.kind === 'concept') {
+      indexConcept(statements, draft, id);
+    }
     added.set(draft.kind, (added.get(draft.kind) ?? 0) + 1);
   }
   return ok({ added, unchanged });
-}
-
-// The `meta` key holding the commit at which a label of an earlier slot last changed.
-const LABELS_SEQ_KEY = 'labels_seq';
-
-/**
- * The commit at which a label of a slot already visible to an earlier snapshot was last added,
- * changed or removed; 0 when none ever was. `period_label` holds only the newest labels, so a read
- * of any commit from 1 up to this one would group slots by labels computed from later data.
- */
-export function labelsChangedAt(statements: StatementCache): number {
-  const row = statements.get1('SELECT value FROM meta WHERE key = ?', LABELS_SEQ_KEY);
-  return row === undefined ? 0 : Number(text(row, 'value'));
-}
-
-// The labels of `entity`'s slots that an earlier snapshot can see (slot seq <= `before`), each
-// written as one string so two sets compare by value.
-function visibleLabels(
-  statements: StatementCache,
-  entity: string,
-  before: bigint,
-): Map<string, string> {
-  const rows = statements.all(
-    `SELECT l.slot, l.fiscal_year, l.class, l.quarter, l.basis, l.label_check FROM period_label l
-     JOIN slot s ON s.id = l.slot WHERE l.entity = ? AND s.seq <= ?`,
-    entity,
-    before,
-  );
-  return new Map(
-    rows.map((row) => {
-      const quarter = optInt(row, 'quarter');
-      const label = [
-        String(int(row, 'fiscal_year')),
-        text(row, 'class'),
-        quarter === null ? '' : String(quarter),
-        text(row, 'basis'),
-        text(row, 'label_check'),
-      ];
-      return [toHex(blob(row, 'slot')), label.join('|')];
-    }),
-  );
-}
-
-const sameLabels = (a: ReadonlyMap<string, string>, b: ReadonlyMap<string, string>): boolean =>
-  a.size === b.size && [...a].every(([slot, label]) => b.get(slot) === label);
-
-/**
- * Replaces each entity's labels. Returns whether a label of a slot with `seq <= before` (one that
- * an earlier snapshot can see) was added, changed or removed.
- */
-function writeLabels(
-  statements: StatementCache,
-  labels: readonly EntityLabels[],
-  before: bigint,
-): boolean {
-  const insert = statements.get(
-    `INSERT INTO period_label (slot, entity, fiscal_year, class, quarter, basis, label_check)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-  );
-  let relabelled = false;
-  for (const { entity, labels: list } of labels) {
-    const held = visibleLabels(statements, entity, before);
-    statements.get('DELETE FROM period_label WHERE entity = ?').run(entity);
-    for (const { slot, label, basis, check } of list) {
-      const quarter = label.periodClass === 'instant' ? BigInt(label.quarter) : null;
-      insert.run(
-        idBytes(slot),
-        entity,
-        BigInt(label.fiscalYear),
-        label.periodClass,
-        quarter,
-        basis,
-        check,
-      );
-    }
-    relabelled ||= !sameLabels(held, visibleLabels(statements, entity, before));
-  }
-  return relabelled;
 }
 
 function writeChunks(statements: StatementCache, chunks: readonly ChunkDraft[]): void {
@@ -191,12 +130,12 @@ export interface CommitState {
 /**
  * Writes one batch inside the caller's transaction. Records whose id is new get `seq` = the latest
  * commit + 1; when at least one is new, a `commit_log` row and the snapshot row of the new state
- * are written. Labels and chunks are written either way. When the batch adds, changes or removes a
- * label of a slot an earlier snapshot can see, the commit it belongs to (the new one, or the
- * latest when nothing is new) is recorded as `labelsChangedAt`. A filing that differs from a
- * stored one (or an earlier one in the batch) with the same accession fails with
- * `E_SEC_FILING_CONFLICT`, and the caller rolls back. A normalizer version other than the one this store already holds for
- * the source fails with `E_STORE` before anything is written.
+ * are written. Labels and chunks are written either way: each label set applies from the new
+ * commit, or from the latest one when nothing is new, so the snapshots of earlier commits keep
+ * their labels. A filing that differs from a stored one (or an earlier one in the batch) with the
+ * same accession fails with `E_SEC_FILING_CONFLICT`, and the caller rolls back. A normalizer
+ * version other than the one this store already holds for the source fails with `E_STORE` before
+ * anything is written.
  */
 export function writeBatch(
   state: CommitState,
@@ -217,14 +156,7 @@ export function writeBatch(
   const { added, unchanged } = inserted.value;
   const addedList = RECORD_KINDS.map((kind) => [kind, added.get(kind) ?? 0] as const);
   const total = addedList.reduce((sum, [, count]) => sum + count, 0);
-  if (writeLabels(statements, batch.labels, BigInt(latest.seq))) {
-    statements
-      .get(
-        `INSERT INTO meta (key, value) VALUES (?, ?)
-         ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
-      )
-      .run(LABELS_SEQ_KEY, String(total === 0 ? latest.seq : seq));
-  }
+  writeLabels(statements, batch.labels, total === 0 ? BigInt(latest.seq) : seq);
   writeChunks(statements, batch.chunks);
   if (total === 0) {
     return ok({ seq: null, added: addedList, unchanged, snapshot: latest.id });

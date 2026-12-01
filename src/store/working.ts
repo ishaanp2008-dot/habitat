@@ -16,7 +16,7 @@ import type {
 import type { IsoTimestamp } from '../core/date.ts';
 import { toHex } from '../core/hash.ts';
 import { err, ok, type Result } from '../core/result.ts';
-import { labelsChangedAt, writeBatch } from './commit.ts';
+import { writeBatch } from './commit.ts';
 import { StatementCache } from './context.ts';
 import { canonicalPairs } from './identity.ts';
 import { emptySnapshot, snapshotFromRow } from './manifest.ts';
@@ -32,10 +32,9 @@ export interface WorkingStore extends StoreWriter {
   /**
    * A reader over the snapshot of commit `seq` (the latest when omitted): it sees exactly the
    * record rows with `seq <= n`, whatever was committed later. Fails with `E_SNAPSHOT_NOT_FOUND`
-   * for a number that is not a commit; 0 is the empty snapshot. Labels are not versioned, so it
-   * also fails with `E_SNAPSHOT_NOT_FOUND` for a commit from 1 up to (not including) the one at
-   * which a later batch relabelled a slot that commit can see: grouping it by today's labels would
-   * be look-ahead.
+   * for a number that is not a commit; 0 is the empty snapshot. Slots are grouped by the label sets
+   * written at or before that commit, so a later relabelling does not change its reads. Concept
+   * search is the exception: the store indexes each concept key once, with its newest text.
    */
   reader(seq?: number): Result<StoreReader, HabitatError>;
   /** Closes the database. The store and its readers must not be used afterwards. */
@@ -45,10 +44,7 @@ export interface WorkingStore extends StoreWriter {
 /** What `buildSnapshot` needs from a working store; not part of the public surface. */
 export interface StoreInternals {
   readonly db: DatabaseSync;
-  /**
-   * The snapshot of commit `seq` when this store can still serve it exactly (see
-   * `WorkingStore.reader`), else `E_SNAPSHOT_NOT_FOUND` saying why.
-   */
+  /** The snapshot of commit `seq`, or `E_SNAPSHOT_NOT_FOUND` when `seq` is not a commit. */
   readable(seq: number): Result<SnapshotInfo, HabitatError>;
 }
 
@@ -179,11 +175,6 @@ export function openStore(
     const info = Number.isSafeInteger(seq) ? snapshotAt(seq) : undefined;
     if (info === undefined) {
       const message = `E_SNAPSHOT_NOT_FOUND: commit ${String(seq)} has no snapshot in this store.`;
-      return err({ code: 'E_SNAPSHOT_NOT_FOUND', message });
-    }
-    const relabelled = labelsChangedAt(statements);
-    if (seq > 0 && seq < relabelled) {
-      const message = `E_SNAPSHOT_NOT_FOUND: commit ${String(seq)} can no longer be read exactly: commit ${String(relabelled)} relabelled slots it can see, and this store keeps only the newest labels.`;
       return err({ code: 'E_SNAPSHOT_NOT_FOUND', message });
     }
     return ok(info);

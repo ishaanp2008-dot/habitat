@@ -175,9 +175,13 @@ export function readSearchChunks(ctx: ReadContext, query: ChunkQuery): ChunkHit[
 }
 
 /**
- * Concepts whose current label or description matches, at most `limit`, ordered by
- * `(score rounded to 6 decimals descending, concept)`. With `entity` set, only concepts with an
- * assertion for that entity.
+ * Concepts whose indexed label or description matches, at most `limit`, ordered by
+ * `(score rounded to 6 decimals descending, concept)`. The index holds one row per concept key, the
+ * text of the newest version the database holds: in an exported file, the current version of its
+ * snapshot. A key counts when its indexed text is that of its current version at the snapshot (the
+ * version `concept` returns) and, with `entity` set, the snapshot holds an assertion of that
+ * entity. So every hit is exact, and in the working store a read of an earlier commit does not
+ * find a key whose text a later commit changed.
  */
 export function readSearchConcepts(ctx: ReadContext, query: ConceptQuery): ConceptHit[] {
   if (query.terms.length === 0 || query.limit < 1) {
@@ -188,10 +192,13 @@ export function readSearchConcepts(ctx: ReadContext, query: ConceptQuery): Conce
        SELECT key, label, description, bm25(concept_fts) AS rank
        FROM concept_fts WHERE concept_fts MATCH ?1)
      SELECT h.key, h.label, h.description, h.rank FROM hits h
-     JOIN concept c ON c.key = h.key AND c.label IS h.label AND c.description IS h.description
-     WHERE c.seq <= ?2 AND NOT EXISTS (
-       SELECT 1 FROM concept d WHERE d.key = c.key AND d.seq <= ?2
-         AND (d.as_of > c.as_of OR (d.as_of = c.as_of AND d.id > c.id)))
+     WHERE EXISTS (
+       SELECT 1 FROM concept c
+       WHERE c.key = h.key AND c.seq <= ?2
+       AND c.label IS h.label AND c.description IS h.description
+       AND NOT EXISTS (
+         SELECT 1 FROM concept d WHERE d.key = c.key AND d.seq <= ?2
+         AND (d.as_of > c.as_of OR (d.as_of = c.as_of AND d.id > c.id))))
      AND (?3 IS NULL OR h.key IN (
        SELECT s.concept FROM slot s JOIN assertion a ON a.slot = s.id
        WHERE s.entity = ?3 AND a.seq <= ?2))`,

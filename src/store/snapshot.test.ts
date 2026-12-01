@@ -1,10 +1,10 @@
-import { copyFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { IsoDate, IsoTimestamp } from '../contracts/ids.ts';
 import type { Draft } from '../contracts/records.ts';
-import type { PeriodKey } from '../contracts/store.ts';
+import { ECFR_IMPORT_IN_PROGRESS_DETAIL, type PeriodKey } from '../contracts/store.ts';
 import { recordIdOf } from './identity.ts';
 import { buildSnapshot, openSnapshot, verifySnapshot, type SnapshotFile } from './snapshot.ts';
 import {
@@ -21,7 +21,7 @@ import {
   tempDir,
   unwrap,
 } from './testing.ts';
-import type { WorkingStore } from './working.ts';
+import { storeInternals, type WorkingStore } from './working.ts';
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -146,8 +146,9 @@ describe('buildSnapshot', () => {
     expect(second.lexicalTerms('assets of lenders')).toEqual(['asset']);
   });
 
-  it('refuses a commit whose slots a later batch relabelled', () => {
+  it('keeps the labels of each commit when a later batch relabels its slots', () => {
     const s = twoCommits();
+    const fy23 = { fiscalYear: 2023, periodClass: 'FY' as const };
     const fy24 = { fiscalYear: 2024, periodClass: 'FY' as const };
     const relabelled = [
       {
@@ -164,18 +165,91 @@ describe('buildSnapshot', () => {
     ];
     const third = fact(fy, '130', filing(3, '2024-08-01'));
     expect(unwrap(s.commit(batch(third, { labels: relabelled }))).seq).toBe(3);
-    for (const seq of [1, 2]) {
-      const built = buildSnapshot(s, seq, dir());
-      expect(!built.ok && built.error.code).toBe('E_SNAPSHOT_NOT_FOUND');
-      expect(!built.ok && built.error.message).toContain('relabelled');
-      const read = s.reader(seq);
-      expect(!read.ok && read.error.code).toBe('E_SNAPSHOT_NOT_FOUND');
-    }
-    expect(unwrap(s.reader(0)).snapshot().seq).toBe(0);
-    const file = track(unwrap(openSnapshot(unwrap(buildSnapshot(s, 3, dir())).path)));
     const key: PeriodKey = { ...fyKey, period: { by: 'label', label: fy24 } };
-    expect(file.head(key, 'latest')?.head.assertion.value).toBe('130');
-    expect(file.head(fyKey, 'latest')).toBeUndefined();
+    for (const seq of [1, 2]) {
+      const work = unwrap(s.reader(seq));
+      const file = track(unwrap(openSnapshot(unwrap(buildSnapshot(s, seq, dir())).path)));
+      for (const reader of [work, file]) {
+        expect(reader.head(fyKey, 'latest')?.head.assertion.value).toBe(seq === 1 ? '100' : '120');
+        expect(reader.head(key, 'latest')).toBeUndefined();
+        expect(reader.fiscalPeriods(company()).map((p) => p.label)).toEqual([fy23]);
+      }
+      expect(file.groups(company(), concept())).toEqual(work.groups(company(), concept()));
+    }
+    const latest = [
+      unwrap(s.reader(3)),
+      track(unwrap(openSnapshot(unwrap(buildSnapshot(s, 3, dir())).path))),
+    ];
+    for (const reader of latest) {
+      expect(reader.head(key, 'latest')?.head.assertion.value).toBe('130');
+      expect(reader.head(fyKey, 'latest')).toBeUndefined();
+      expect(reader.fiscalPeriods(company()).map((p) => p.label)).toEqual([fy24]);
+    }
+  });
+
+  it('copies into a file only the label set its commit reads', () => {
+    const s = twoCommits();
+    const relabel = (fiscalYear: number) => [
+      {
+        entity: company(),
+        labels: [
+          {
+            slot: recordIdOf({ kind: 'slot', record: fy }),
+            label: { fiscalYear, periodClass: 'FY' as const },
+            basis: 'anchored' as const,
+            check: 'agrees' as const,
+          },
+        ],
+      },
+    ];
+    unwrap(s.commit(batch(fact(fy, '130', filing(3, '2024-08-01')), { labels: relabel(2024) })));
+    unwrap(s.commit(batch(fact(fy, '140', filing(4, '2024-09-01')), { labels: relabel(2025) })));
+    const db = new DatabaseSync(unwrap(buildSnapshot(s, 3, dir())).path, { readOnly: true });
+    try {
+      expect(db.prepare('SELECT entity, seq FROM label_set').all()).toEqual([
+        { entity: company(), seq: 3 },
+      ]);
+      expect(db.prepare('SELECT seq, fiscal_year FROM period_label').all()).toEqual([
+        { seq: 3, fiscal_year: 2024 },
+      ]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('refuses to build while the eCFR reports an import in progress, and builds after it ends', () => {
+    const s = twoCommits();
+    const state = (source: 'ecfr' | 'sec', flag: string) => ({
+      source,
+      normalizerVersion: 1,
+      checkedAt: null,
+      detail: [
+        [ECFR_IMPORT_IN_PROGRESS_DETAIL, flag],
+        ['ecfr:99:up_to_date_as_of', '2024-01-01'],
+      ] as const,
+    });
+    s.setSourceState(state('ecfr', 'true'));
+    const out = dir();
+    const refused = buildSnapshot(s, 1, out);
+    expect(!refused.ok && refused.error.code).toBe('E_ECFR_IMPORT_IN_PROGRESS');
+    expect(readdirSync(out)).toEqual([]);
+    s.setSourceState(state('ecfr', 'false'));
+    // Only the eCFR source state can carry the flag.
+    s.setSourceState(state('sec', 'true'));
+    expect(unwrap(buildSnapshot(s, 1, out)).id).toBe(unwrap(s.reader(1)).snapshot().id);
+  });
+
+  it('returns E_STORE, writing nothing, when the eCFR source state detail is not JSON', () => {
+    const s = twoCommits();
+    s.setSourceState({ source: 'ecfr', normalizerVersion: 1, checkedAt: null, detail: [] });
+    storeInternals
+      .get(s)
+      ?.db.prepare("UPDATE source_state SET detail = 'not json' WHERE source = 'ecfr'")
+      .run();
+    const out = dir();
+    const refused = buildSnapshot(s, 1, out);
+    expect(!refused.ok && refused.error.code).toBe('E_STORE');
+    expect(readdirSync(out)).toEqual([]);
   });
 
   it('keeps earlier commits readable when a batch only labels slots they cannot see', () => {
@@ -289,6 +363,17 @@ describe('verifySnapshot', () => {
     edit(plain, 'CREATE TABLE t (x INTEGER)');
     const notStore = openSnapshot(plain);
     expect(!notStore.ok && notStore.error.code).toBe('E_STORE');
+  });
+
+  it('returns E_STORE for a file that is not a database and releases it', () => {
+    const path = join(dir(), 'text.habitat');
+    writeFileSync(path, 'not a database, only some text that is long enough to read a page of');
+    for (const result of [openSnapshot(path), verifySnapshot(path)]) {
+      expect(!result.ok && result.error.code).toBe('E_STORE');
+    }
+    expect(() => {
+      rmSync(path);
+    }).not.toThrow();
   });
 
   it('refuses to open a file whose snapshot id does not match its manifest', () => {
