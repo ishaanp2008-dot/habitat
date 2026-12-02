@@ -1,7 +1,9 @@
+import { benchCommand } from './bench.ts';
 import type { Command } from './command.ts';
 import { mcpStdioCommand, serveCommand } from './compose.ts';
 import { demoCommand } from './demo.ts';
 import { ingestCommand } from './ingest.ts';
+import { measureCommand } from './measure.ts';
 import { reportCommand } from './report.ts';
 import { snapshotCommand } from './snapshot.ts';
 
@@ -16,6 +18,8 @@ export const commands: readonly Command[] = [
   serveCommand,
   mcpStdioCommand,
   reportCommand,
+  benchCommand,
+  measureCommand,
 ];
 
 /** The command called `name`, or undefined when there is none. */

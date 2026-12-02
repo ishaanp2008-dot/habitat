@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { taskSchema, type Task } from '../contracts/bench.ts';
+import type { Task } from '../contracts/bench.ts';
 import type { HabitatError } from '../contracts/errors.ts';
+import { parseTaskFile as parseTaskSet } from '../bench/tasks/task-set.ts';
 import { err, ok, type Result } from '../core/result.ts';
 import { parseRecords } from '../bench/records.ts';
 import { renderReport, summarize } from '../bench/report.ts';
@@ -43,29 +44,12 @@ function readText(path: string, what: string): Result<string, HabitatError> {
 }
 
 /**
- * The tasks of a task file: one JSON task per non-empty line. Fails with `E_BAD_INPUT` naming the
- * first line that is not JSON or not a valid task.
+ * The tasks of a task file: a generated task set (as `habitat bench tasks` writes) or one JSON
+ * task per non-empty line. Fails with `E_BAD_INPUT` naming what is not a valid task.
  */
 export function parseTaskFile(text: string, path: string): Result<Task[], HabitatError> {
-  const tasks: Task[] = [];
-  const lines = text.split('\n');
-  for (const [index, line] of lines.entries()) {
-    if (line.trim() === '') {
-      continue;
-    }
-    let json: unknown;
-    try {
-      json = JSON.parse(line);
-    } catch {
-      json = undefined;
-    }
-    const task = taskSchema.safeParse(json);
-    if (!task.success) {
-      return err(bad(`${path} line ${String(index + 1)} is not a benchmark task`));
-    }
-    tasks.push(task.data);
-  }
-  return ok(tasks);
+  const parsed = parseTaskSet(text, path);
+  return parsed.ok ? ok([...parsed.value.tasks]) : parsed;
 }
 
 /**

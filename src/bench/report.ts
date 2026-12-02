@@ -276,7 +276,7 @@ export function renderReport(summary: ReportSummary | null): string {
   if (summary.dryRun) {
     lines.push(
       'Dry run with a scripted model: these numbers exercise the harness and say nothing about ' +
-        'any model.',
+        'any model. No paid run yet.',
       '',
     );
   }
@@ -296,20 +296,22 @@ export function renderReport(summary: ReportSummary | null): string {
   if (contrast !== null) {
     const diff = contrast.accuracyDifference;
     const n = contrast.answerableTasks * summary.trials;
+    // A dry run's contrasts compare scripted requests; each line says so, in case it is quoted alone.
+    const dry = summary.dryRun ? ' (dry run, scripted model)' : '';
     lines.push(
       '',
       contrast.answerableTasks === 0
-        ? 'Habitat minus browse accuracy: n/a (no answerable task is complete).'
-        : `Habitat minus browse accuracy: ${points(diff.estimate, n)} points (95% CI ` +
+        ? `Habitat minus browse accuracy${dry}: n/a (no answerable task is complete).`
+        : `Habitat minus browse accuracy${dry}: ${points(diff.estimate, n)} points (95% CI ` +
             `${points(diff.lower, n)} to ${points(diff.upper, n)}) over ` +
             `${String(contrast.answerableTasks)} answerable tasks.`,
     );
     const ratio = contrast.costRatio;
     lines.push(
       ratio === null
-        ? 'Browse cost over Habitat cost: n/a (Habitat cost nothing, over the tasks or in every ' +
+        ? `Browse cost over Habitat cost${dry}: n/a (Habitat cost nothing, over the tasks or in every ` +
             'bootstrap replicate).'
-        : `Browse cost over Habitat cost: ${formatFixed(ratio.estimate, 2)}x (95% CI ` +
+        : `Browse cost over Habitat cost${dry}: ${formatFixed(ratio.estimate, 2)}x (95% CI ` +
             `${formatFixed(ratio.lower, 2)}x to ${formatFixed(ratio.upper, 2)}x) over ` +
             `${String(contrast.tasks)} tasks.`,
     );

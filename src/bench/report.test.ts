@@ -104,7 +104,19 @@ describe('the report', () => {
       /Habitat minus browse accuracy: \+50\.0 points \(95% CI 0\.0 to \+100\.0\)/,
     );
     expect(text).not.toContain('Dry run');
+    expect(text).not.toContain('(dry run, scripted model)');
     expect(renderReport(summarize(full, tasks, options))).toBe(text);
+  });
+
+  it('labels a dry run, and each of its contrast lines on its own line', () => {
+    const text = renderReport(summarize(full, tasks, { ...options, dryRun: true }));
+    expect(text).toMatch(/^Dry run with a scripted model: .* No paid run yet\.$/m);
+    expect(text).toContain(
+      'Browse cost over Habitat cost (dry run, scripted model): 3.00x (95% CI 3.00x to 3.00x) over 3 tasks.',
+    );
+    expect(text).toMatch(
+      /^Habitat minus browse accuracy \(dry run, scripted model\): \+50\.0 points/m,
+    );
   });
 
   it('counts only tasks with every arm and trial recorded', () => {

@@ -240,7 +240,9 @@ describe('a dry run end to end', () => {
     const report = renderReport(summary ?? null);
     expect(report).toContain('Dry run with a scripted model');
     expect(report).toContain('| habitat | 6 | 100.0% (100.0% to 100.0%) | 2 of 2 | 0 | 0 |');
-    expect(report).toContain('Habitat minus browse accuracy: +100.0 points');
+    expect(report).toContain(
+      'Habitat minus browse accuracy (dry run, scripted model): +100.0 points',
+    );
   });
 
   it('writes the same records for the same seed whatever the concurrency', async () => {

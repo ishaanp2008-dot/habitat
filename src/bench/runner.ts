@@ -9,12 +9,13 @@ import {
   type TrialRecord,
 } from '../contracts/bench.ts';
 import { ErrorCode, type HabitatError } from '../contracts/errors.ts';
+import type { SubmitAnswer } from '../contracts/tools.ts';
 import { err, ok, type Result } from '../core/result.ts';
 import type { ArmDefinition } from '../agent/arms.ts';
 import { BudgetGuard, pricesFor, type PriceBook } from '../agent/cost.ts';
 import { runTrial } from '../agent/loop.ts';
 import type { ModelClient, MonotonicClock } from '../agent/model.ts';
-import { MemoryTranscript, serializeTranscript } from '../agent/transcript.ts';
+import { MemoryTranscript, redactText, serializeTranscript } from '../agent/transcript.ts';
 import { appendSpend, readSpendLedger } from './ledger.ts';
 import { appendRecord, isRunStop, latestRecords, readRecordsFile } from './records.ts';
 import { planBlocks, unitKey, type TrialUnit } from './schedule.ts';
@@ -37,10 +38,20 @@ export const RUN_FILES = {
   transcripts: 'transcripts',
 } as const;
 
+// A submitted answer with every string passed through `redactText`, for the record file.
+function redactedAnswer(answer: SubmitAnswer, secrets: readonly string[]): SubmitAnswer {
+  return {
+    ...answer,
+    value: redactText(answer.value, secrets),
+    ...(answer.unit === undefined ? {} : { unit: redactText(answer.unit, secrets) }),
+    citations: answer.citations.map((citation) => redactText(citation, secrets)),
+  };
+}
+
 /**
  * Everything a run needs. `modelFor` returns the client for one unit: a fresh scripted model per
  * unit in a dry run, one shared real client otherwise. `secrets` are strings to remove from every
- * transcript in addition to anything shaped like a credential.
+ * transcript and every recorded submission, in addition to anything shaped like a credential.
  */
 export interface RunDeps {
   readonly config: RunConfig;
@@ -251,7 +262,8 @@ export async function runBench(deps: RunDeps): Promise<Result<RunSummary, Habita
       trial: unit.trial,
       model: model.model,
       outcome,
-      submission,
+      // Scored as submitted, stored with the run's secrets removed, as transcripts are.
+      submission: submission === null ? null : redactedAnswer(submission, deps.secrets ?? []),
       citationMatch: citationMatches(task, submission),
       usage: result.usage,
       costMicroUsd: result.costMicroUsd,
