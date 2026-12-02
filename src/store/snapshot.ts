@@ -165,7 +165,7 @@ export function buildSnapshot(
     }
     renameSync(partial, path);
   } catch (error) {
-    rmSync(partial, { force: true });
+    removePartial(partial);
     return err(storeError(`cannot write ${path}`, error));
   }
   return ok({ id: info.id, path });
@@ -293,5 +293,17 @@ export function verifySnapshot(path: string): Result<SnapshotId, HabitatError> {
     return err(invalid(error instanceof Error ? error.message : String(error)));
   } finally {
     opened.value.close();
+  }
+}
+
+/**
+ * Removes a half-written snapshot file. The path may not be reachable at all (a parent that is a
+ * file, for one), and that failure must not replace the error being reported.
+ */
+function removePartial(partial: string): void {
+  try {
+    rmSync(partial, { force: true });
+  } catch {
+    // Nothing was written there, so there is nothing to remove.
   }
 }
