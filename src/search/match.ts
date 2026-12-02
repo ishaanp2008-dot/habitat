@@ -1,4 +1,4 @@
-import type { Match } from '../contracts/index.ts';
+import type { Match } from '../contracts/envelope.ts';
 
 /** Ranks deeper than this are reported as null in a match block. */
 export const MATCH_RANK_DEPTH = 50;

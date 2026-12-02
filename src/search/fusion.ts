@@ -3,7 +3,6 @@ import { compareIds, roundScore } from './score.ts';
 /** The rank constant of reciprocal rank fusion, the value Cormack, Clarke and Buettcher published. */
 export const RRF_K = 60;
 
-/** One item of a fused ranking. */
 export interface FusedItem {
   readonly id: string;
   /** The fused score, rounded to six decimals. */

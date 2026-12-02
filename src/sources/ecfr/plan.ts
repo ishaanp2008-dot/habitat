@@ -18,12 +18,10 @@ export interface EcfrPart {
   readonly part: number;
 }
 
-/** What an eCFR ingest covers. */
 export interface EcfrConfig {
   readonly parts: readonly EcfrPart[];
 }
 
-/** The URL of a part's versions list. */
 export function versionsUrl(title: number, part: number): string {
   return `${ECFR_API}/versions/title-${String(title)}.json?part=${String(part)}`;
 }

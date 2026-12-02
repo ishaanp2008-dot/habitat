@@ -95,7 +95,6 @@ export function latestRecords(records: readonly TrialRecord[]): TrialRecord[] {
  */
 const RUN_STOP_CODES: readonly TrialErrorCode[] = [ErrorCode.E_BUDGET_CAP, ErrorCode.E_SPEND_LIMIT];
 
-/** Whether a record is of a trial a run stop cut short (`RUN_STOP_CODES`). */
 export function isRunStop(record: TrialRecord): boolean {
   return record.errorCode !== null && RUN_STOP_CODES.includes(record.errorCode);
 }

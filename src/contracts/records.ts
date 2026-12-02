@@ -176,7 +176,6 @@ export interface PassageDraft {
   readonly knownFrom: IsoDate;
 }
 
-/** The kind of a coverage statement. */
 export type CoverageKind = 'member' | 'sec_xbrl' | 'ecfr_part';
 
 /**
@@ -258,19 +257,12 @@ export type Stored<D> = D & {
   readonly seq: number;
 };
 
-/** A stored entity version. */
 export type StoredEntity = Stored<EntityDraft>;
-/** A stored concept version. */
 export type StoredConcept = Stored<ConceptDraft>;
-/** A stored filing. */
 export type StoredFiling = Stored<FilingDraft>;
-/** A stored slot. */
 export type StoredSlot = Stored<SlotDraft>;
-/** A stored assertion. */
 export type StoredAssertion = Stored<AssertionDraft>;
-/** A stored passage version. */
 export type StoredPassage = Stored<PassageDraft>;
-/** A stored coverage version. */
 export type StoredCoverage = Stored<CoverageDraft>;
 
 /**

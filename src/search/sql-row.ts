@@ -3,7 +3,6 @@ import type { SQLOutputValue } from 'node:sqlite';
 // Readers for rows from node:sqlite. Full-text tables have untyped columns, so every value read back
 // is checked before it is used.
 
-/** One result row, as node:sqlite returns it. */
 export type Row = Record<string, SQLOutputValue>;
 
 function column<T>(

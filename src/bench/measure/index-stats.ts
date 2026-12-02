@@ -87,7 +87,6 @@ export function timeBuild(
   }
 }
 
-/** Counts the records, period groups and value changes of a snapshot. */
 export function indexCounts(reader: StoreReader): IndexCounts {
   let periodGroups = 0;
   const changes = { first: 0, confirmed: 0, rounding: 0, rescaled: 0, changed: 0 };

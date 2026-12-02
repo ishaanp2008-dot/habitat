@@ -4,7 +4,6 @@ import { isRoundingOf, significantDigits } from '../../core/decimal.ts';
 import { Writer } from '../../core/encoding.ts';
 import { sha256, toHex } from '../../core/hash.ts';
 
-/** Whether a metric is measured over a period or at an instant. */
 export type PeriodKind = 'duration' | 'instant';
 
 /** The kind of unit a metric is reported in: a currency, a currency per share, or shares. */

@@ -20,7 +20,6 @@ export interface LongContextPrices {
   readonly output: number;
 }
 
-/** A model's prices, with the long-context tier when the model has one. */
 export interface TieredModelPrices extends ModelPrices {
   readonly longContext?: LongContextPrices;
 }
@@ -96,7 +95,7 @@ export function parsePriceBook(
   });
 }
 
-/** Reads and parses a price file. A file that cannot be read fails with `E_BAD_INPUT`. */
+/** A file that cannot be read fails with `E_BAD_INPUT`. */
 export function loadPriceBook(path: string): Result<PriceBook, HabitatError> {
   let text: string;
   try {

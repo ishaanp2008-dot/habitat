@@ -35,12 +35,10 @@ export class StatementCache {
     return statement;
   }
 
-  /** Every row `sql` returns for `params`. */
   all(sql: string, ...params: SQLInputValue[]): Row[] {
     return this.get(sql).all(...params);
   }
 
-  /** The first row `sql` returns for `params`, or undefined. */
   get1(sql: string, ...params: SQLInputValue[]): Row | undefined {
     return this.get(sql).get(...params);
   }

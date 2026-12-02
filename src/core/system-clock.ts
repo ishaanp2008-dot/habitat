@@ -1,5 +1,4 @@
-import type { Clock } from './clock.ts';
-import type { IsoTimestamp } from './date.ts';
+import type { Clock, IsoTimestamp } from './date.ts';
 
 /**
  * The real clock: the platform's current UTC time in milliseconds. This file is the only place in

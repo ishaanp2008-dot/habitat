@@ -1,7 +1,6 @@
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import type { HabitatError } from '../../contracts/errors.ts';
 import { err, type Result } from '../../core/result.ts';
-import { canonicalLine } from '../../text/canonical.ts';
 import { readShape, shapeError, ShapeFailure } from './shape.ts';
 import type { SectionText } from './types.ts';
 
@@ -25,6 +24,16 @@ const containers = new Set([
 // Italic, emphasis, superscript and fraction runs inside a paragraph keep their text.
 const inline = new Set(['I', 'E', 'SU', 'FR']);
 const cells = new Set(['TH', 'TD']);
+
+/**
+ * The canonical form of one line of source text: every run of whitespace (including no-break
+ * spaces and other Unicode spaces) becomes one space, leading and trailing whitespace is removed,
+ * and the result is in Unicode normalization form NFC. The result never contains a line break,
+ * so lines joined by `\n` can be split apart again. The function is idempotent.
+ */
+export function canonicalLine(text: string): string {
+  return text.replace(/\s+/gu, ' ').trim().normalize('NFC');
+}
 
 interface Element {
   readonly name: string;

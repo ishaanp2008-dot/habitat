@@ -15,7 +15,6 @@ export const CODE_VERSIONS: ManifestVersions = {
   metricMapHash: metricMapHash(),
 };
 
-/** The files of a data directory. */
 export interface DataPaths {
   readonly root: string;
   /** The working store, `<data>/work.db`. */

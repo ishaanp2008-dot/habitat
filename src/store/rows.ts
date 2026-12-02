@@ -52,7 +52,6 @@ export function text(row: Row, name: string): string {
   return value;
 }
 
-/** A nullable TEXT column. */
 export function optText(row: Row, name: string): string | null {
   return column(row, name) === null ? null : text(row, name);
 }
@@ -67,12 +66,10 @@ export function int(row: Row, name: string): number {
   return number;
 }
 
-/** A nullable INTEGER column. */
 export function optInt(row: Row, name: string): number | null {
   return column(row, name) === null ? null : int(row, name);
 }
 
-/** A BLOB column. */
 export function blob(row: Row, name: string): Uint8Array {
   const value = column(row, name);
   if (!(value instanceof Uint8Array)) {
@@ -214,7 +211,6 @@ function base(row: Row, prefix: string): { readonly id: RecordId; readonly seq: 
   return { id: hexId(row, `${prefix}id`), seq: int(row, `${prefix}seq`) };
 }
 
-/** An entity row. */
 export function entityFromRow(row: Row): StoredEntity {
   const kind = text(row, 'kind');
   if (kind !== 'company' && kind !== 'regulation') {
@@ -232,7 +228,6 @@ export function entityFromRow(row: Row): StoredEntity {
   };
 }
 
-/** A concept row. */
 export function conceptFromRow(row: Row): StoredConcept {
   return {
     ...base(row, ''),
@@ -285,7 +280,6 @@ export function assertionFromRow(row: Row, prefix = ''): StoredAssertion {
   };
 }
 
-/** A passage row. */
 export function passageFromRow(row: Row): StoredPassage {
   return {
     ...base(row, ''),
@@ -300,7 +294,6 @@ export function passageFromRow(row: Row): StoredPassage {
   };
 }
 
-/** A coverage row. */
 export function coverageFromRow(row: Row): StoredCoverage {
   const kind = text(row, 'kind');
   if (kind !== 'member' && kind !== 'sec_xbrl' && kind !== 'ecfr_part') {

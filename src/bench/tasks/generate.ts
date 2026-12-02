@@ -73,9 +73,9 @@ function withIds(drafts: readonly TaskDraft[]): Task[] {
  * the answer service and by the independent gold reader from the company's companyfacts file; a
  * candidate whose readings differ is left out and listed in `disagreements`, and gold is the gold
  * reader's value. No question text appears twice in a set. A family with too few candidates
- * yields fewer tasks than asked; the caller
- * compares counts. Fails with `E_BAD_INPUT` when the snapshot holds no published date or no
- * company with a companyfacts file is in the snapshot while fact tasks are asked for.
+ * yields fewer tasks than asked; the caller compares counts. Fails with `E_BAD_INPUT` when the
+ * snapshot holds no published date or no company with a companyfacts file is in the snapshot
+ * while fact tasks are asked for.
  */
 export function generateTasks(input: GenerateInput): Result<TaskSet, HabitatError> {
   const { reader, service, counts } = input;

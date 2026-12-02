@@ -34,7 +34,6 @@ export const MAX_CONNECTIONS = 256;
 /** A Node request handler, such as the MCP Streamable HTTP transport's. */
 export type NodeHandler = (request: IncomingMessage, response: ServerResponse) => unknown;
 
-/** Options of `start`. */
 export interface StartOptions {
   /** The API: anything with a fetch-style handler, such as the app `createApp` returns. */
   readonly app: { readonly fetch: (request: Request) => Response | Promise<Response> };
@@ -61,11 +60,9 @@ export interface ServerLimits {
   readonly requestTimeout: number;
   /** Milliseconds to receive the request headers. */
   readonly headersTimeout: number;
-  /** Most open connections. */
   readonly maxConnections: number;
 }
 
-/** A listening server. */
 export interface RunningServer {
   /** The address the socket is bound to, as the operating system reports it. */
   readonly host: string;

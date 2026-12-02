@@ -65,5 +65,4 @@ export interface SectionText {
   readonly paragraphs: readonly string[];
 }
 
-/** Anything the eCFR parser returns. */
 export type EcfrParsed = TitlesList | VersionsList | SectionText;

@@ -74,7 +74,6 @@ export class DryRunModel implements ModelClient {
   readonly model = DRY_MODEL_ID;
   readonly #script: ScriptedModel;
 
-  /** A model that replays `steps`, one per request. */
   constructor(steps: readonly ScriptStep[]) {
     this.#script = new ScriptedModel(steps, DRY_MODEL_ID);
   }

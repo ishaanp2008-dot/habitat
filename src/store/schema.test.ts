@@ -1,12 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { DatabaseSync, type SQLOutputValue } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import {
-  IDENTITY_FIELDS,
-  RECORD_KINDS,
-  STORE_SCHEMA_VERSION,
-  type RecordKind,
-} from '../contracts/index.ts';
+import { IDENTITY_FIELDS, RECORD_KINDS, type RecordKind } from '../contracts/records.ts';
+import { STORE_SCHEMA_VERSION } from '../contracts/store.ts';
 
 const ddl = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8');
 

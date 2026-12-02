@@ -1,7 +1,6 @@
 import { uint32be } from '../core/encoding.ts';
 import { compareBytes, sha256, toHex } from '../core/hash.ts';
 
-/** A value a validated query can hold. */
 export type QueryValue = string | number | boolean | readonly string[] | undefined;
 
 const utf8 = new TextEncoder();

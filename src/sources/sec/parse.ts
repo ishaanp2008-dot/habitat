@@ -87,7 +87,6 @@ export interface SubmissionsPage {
   readonly filings: readonly SubmissionRow[];
 }
 
-/** The file name pattern of an older submissions page. */
 const SUBMISSIONS_PAGE_NAME = /^CIK\d{10}-submissions-\d{3}\.json$/;
 
 type JsonObject = Readonly<Record<string, JsonExact>>;

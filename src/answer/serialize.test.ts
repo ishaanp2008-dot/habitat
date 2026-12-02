@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Envelope, StatusAnswer } from '../contracts/envelope.ts';
+import { notFound } from '../contracts/errors.ts';
 import type { ConceptId, Decimal, IsoDate, SnapshotId } from '../contracts/ids.ts';
 import type { SnapshotInfo } from '../contracts/store.ts';
 import { buildEnvelope } from './envelope.ts';
 import type { AnswerItem } from './items.ts';
-import { notFound } from './not-found.ts';
 import { serializeEnvelope, serializeStatus } from './serialize.ts';
 import { idOf, sampleFact, sampleHit, samplePassage } from './testing.ts';
 

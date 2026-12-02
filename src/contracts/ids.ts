@@ -53,7 +53,6 @@ export const SOURCE_IDS: readonly SourceId[] = ['ecfr', 'sec'];
  */
 export type PeriodClass = 'FY' | 'Q1' | 'Q2' | 'Q3' | 'Q4' | 'H1' | '9M' | 'instant';
 
-/** The period classes that are durations. */
 export type DurationClass = Exclude<PeriodClass, 'instant'>;
 
 /** Every period class, durations first in the order of their length, then `instant`. */
@@ -182,7 +181,6 @@ export function parseCanonicalDecimal(input: string): Result<Decimal, IdError> {
     : err({ code: 'decimal_not_canonical', input });
 }
 
-/** True when `value` is one of the period classes. */
 export function isPeriodClass(value: string): value is PeriodClass {
   return (PERIOD_CLASSES as readonly string[]).includes(value);
 }

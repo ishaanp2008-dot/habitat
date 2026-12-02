@@ -17,7 +17,6 @@ import { checkSchemaVersion, schemaSql, storeError } from './schema.ts';
 import { Stemmer } from './stemmer.ts';
 import { storeInternals, type WorkingStore } from './working.ts';
 
-/** The file name extension of an exported snapshot. */
 export const SNAPSHOT_EXTENSION = '.habitat';
 
 /** A snapshot file that was written: its id and where it is. */

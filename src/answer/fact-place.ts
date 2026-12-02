@@ -1,11 +1,10 @@
-import type { NotFound } from '../contracts/errors.ts';
+import { notFound, type NotFound } from '../contracts/errors.ts';
 import type { IsoDate } from '../contracts/ids.ts';
 import type { StoredEntity } from '../contracts/records.ts';
 import type { FiscalPeriod, Known, PeriodGroup, StoreReader } from '../contracts/store.ts';
 import { daysBetween } from '../core/date.ts';
 import { DATE_TOLERANCE_DAYS } from '../sources/sec/fiscal-calendar.ts';
 import { instantQuarter, type ConceptGroups, type ConcretePeriod } from './fact-groups.ts';
-import { notFound } from './not-found.ts';
 
 /** Most period ends a `no_such_period` answer lists. */
 const MAX_NEAREST_PERIODS = 3;

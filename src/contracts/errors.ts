@@ -98,13 +98,10 @@ export const IN_COVERAGE_CODES = [
   'unknown_metric',
 ] as const;
 
-/** A coverage not-found code. */
 export type CoverageCode = (typeof COVERAGE_CODES)[number];
 
-/** An in-coverage not-found code. */
 export type InCoverageCode = (typeof IN_COVERAGE_CODES)[number];
 
-/** Any not-found code. */
 export type NotFoundCode = CoverageCode | InCoverageCode;
 
 /** An entity offered as a candidate or a near match. */
@@ -170,7 +167,19 @@ export type NotFound = {
   };
 }[NotFoundCode];
 
-/** The family a not-found code belongs to. */
 export function notFoundFamily(code: NotFoundCode): 'coverage' | 'in_coverage' {
   return (COVERAGE_CODES as readonly string[]).includes(code) ? 'coverage' : 'in_coverage';
+}
+
+/**
+ * A not-found answer with its family fixed by its code, so a coverage statement can never be
+ * filed as an in-coverage answer or the other way round.
+ */
+export function notFound<C extends NotFoundCode>(
+  code: C,
+  query: string,
+  detail: NotFoundDetail[C],
+): NotFound {
+  // The mapped union cannot be narrowed by a generic code; the family is computed from the code.
+  return { family: notFoundFamily(code), code, query, detail } as NotFound;
 }

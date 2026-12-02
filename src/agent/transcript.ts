@@ -21,7 +21,6 @@ const credentialPatterns: readonly RegExp[] = [
   ),
 ];
 
-/** Whether `text` contains anything shaped like a credential. */
 export function hasCredentialShape(text: string): boolean {
   return credentialPatterns.some((pattern) =>
     new RegExp(pattern.source, pattern.flags.replace('g', '')).test(text),
@@ -93,16 +92,13 @@ export interface TranscriptSink {
   write(event: TranscriptEvent): void;
 }
 
-/** A sink that keeps every event in memory, in order. */
 export class MemoryTranscript implements TranscriptSink {
   readonly #events: TranscriptEvent[] = [];
 
-  /** Appends `event`. */
   write(event: TranscriptEvent): void {
     this.#events.push(event);
   }
 
-  /** The events written so far, in order. */
   get events(): readonly TranscriptEvent[] {
     return this.#events;
   }

@@ -34,7 +34,6 @@ export function secConfig(ciks: readonly string[]): Result<SecConfig, HabitatErr
   return ok({ ciks: [...new Set(ciks.map((cik) => cik.padStart(10, '0')))] });
 }
 
-/** One parsed SEC file. */
 export type SecParsed =
   | { readonly kind: 'companyfacts'; readonly file: CompanyFacts }
   | { readonly kind: 'submissions'; readonly file: Submissions }
@@ -55,7 +54,6 @@ export function submissionsUrl(cik: string): string {
   return `${host}/submissions/CIK${cik}.json`;
 }
 
-/** The URL of an older submissions page, given its file name. */
 export function submissionsPageUrl(name: string): string {
   return `${host}/submissions/${name}`;
 }

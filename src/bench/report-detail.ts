@@ -79,7 +79,6 @@ export interface CostRow {
   readonly correct: number;
 }
 
-/** Everything the detailed report shows. */
 export interface ReportDetail {
   readonly dryRun: boolean;
   readonly arms: readonly ArmName[];

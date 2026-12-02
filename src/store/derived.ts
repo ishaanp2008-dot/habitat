@@ -81,7 +81,6 @@ interface FullTextIndex {
   readonly table: 'chunk_fts' | 'concept_fts';
   /** The column definitions and options, as `src/store/schema.sql` declares them. */
   readonly columns: string;
-  /** The column names, in order. */
   readonly names: string;
   /** The rows the index covers, each as rowid and the columns. */
   readonly content: string;

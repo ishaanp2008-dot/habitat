@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { Sha256Hex } from '../contracts/ids.ts';
 import type { BlobStore, PlanItem } from '../contracts/source.ts';
 import type { FetchLogEntry, StoreWriter } from '../contracts/store.ts';
-import type { Clock } from '../core/clock.ts';
+import type { Clock } from '../core/date.ts';
 import { sha256, toHex } from '../core/hash.ts';
 
 /** The lower-case hex sha256 of `bytes`, the name a blob is stored under. */
@@ -101,7 +101,6 @@ export class FetchLog {
   readonly #store: StoreWriter;
   readonly #clock: Clock;
 
-  /** A log over `store` that dates its rows with `clock`. */
   constructor(store: StoreWriter, clock: Clock) {
     this.#store = store;
     this.#clock = clock;

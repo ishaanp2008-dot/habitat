@@ -160,14 +160,10 @@ function isUnsupportedFiler(files: CompanyFiles, filings: Iterable<FilingDraft>)
  * fact row with `frame` dropped, one `sec_xbrl` coverage version per entity version computed over
  * the 10-K and 10-Q filings accepted no later than that version's `asOf` (none when there are no
  * such filings), and the fiscal labels of every slot. `member` coverage is not emitted here: it
- * belongs to the corpus. A filing takes its form, dates and report date from submissions when its
- * accession is there; otherwise its report date is the latest period end among its facts,
- * cover-page `dei` facts aside unless they are all it has. Fails with `E_SOURCE_SHAPE` for a
- * companyfacts copy with no fact rows or a submissions copy with no filings, which would date
- * nothing; `E_SEC_ACCESSION_MISSING` when every submissions page was fetched and still lacks an
- * accession; `E_SEC_FISCAL_VARIES` when `fy` or `fp` varies within one; and
- * `E_SEC_FILING_CONFLICT` when copies disagree about one. Drafts are unique, ordered by kind and
- * id, so the output is the same for the same files in any order.
+ * belongs to the corpus. Filings come from `filingDrafts`, which documents their dates and errors.
+ * Fails with `E_SOURCE_SHAPE` for a companyfacts copy with no fact rows or a submissions copy with
+ * no filings, which would date nothing. Drafts are unique, ordered by kind and id, so the output
+ * is the same for the same files in any order.
  */
 export function normalizeCompany(files: CompanyFiles): Result<NormalizedCompany, HabitatError> {
   const ciks = new Set([...files.companyFacts, ...files.submissions].map((f) => f.cik));

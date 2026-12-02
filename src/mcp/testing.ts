@@ -66,7 +66,6 @@ export function fakeService(): FakeService {
   return { service, calls };
 }
 
-/** The envelope the fake returns for `method`. */
 function fakeEnvelope(method: string, known: Known, text: string): Envelope {
   return {
     format: ANSWER_FORMAT,
@@ -105,7 +104,6 @@ function fakeEnvelope(method: string, known: Known, text: string): Envelope {
   };
 }
 
-/** The status answer the fake returns. */
 export function fakeStatus(): StatusAnswer {
   return {
     format: ANSWER_FORMAT,

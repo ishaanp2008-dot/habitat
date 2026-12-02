@@ -1,15 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fixedClock } from './clock.ts';
-import { parseIsoTimestamp, type IsoTimestamp } from './date.ts';
+import { parseIsoTimestamp } from './date.ts';
 import { systemClock } from './system-clock.ts';
-
-function timestamp(input: string): IsoTimestamp {
-  const parsed = parseIsoTimestamp(input);
-  if (!parsed.ok) {
-    throw new Error(`test setup: ${input} is not a timestamp`);
-  }
-  return parsed.value;
-}
 
 // Stands in for the platform Date so that "now" is a value the test chooses. The test guard
 // blocks the real clock, so a passing test also shows systemClock reads time through Date.
@@ -26,14 +17,6 @@ function stubNow(...instants: number[]): void {
   }
   vi.stubGlobal('Date', StubDate);
 }
-
-describe('fixedClock', () => {
-  it('reads the same instant every time', () => {
-    const clock = fixedClock(timestamp('2026-12-01T18:51:00.000Z'));
-    expect(clock.now()).toBe('2026-12-01T18:51:00.000Z');
-    expect(clock.now()).toBe('2026-12-01T18:51:00.000Z');
-  });
-});
 
 describe('systemClock', () => {
   afterEach(() => {

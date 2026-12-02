@@ -24,7 +24,6 @@ const SERVER_ENV_NAMES: readonly string[] = [
   'HABITAT_MODEL_DIR',
 ];
 
-/** The subset of `env` named in `SERVER_ENV_NAMES`. */
 function serverEnv(env: CliIo['env']): Record<string, string> {
   const out: Record<string, string> = {};
   for (const name of SERVER_ENV_NAMES) {

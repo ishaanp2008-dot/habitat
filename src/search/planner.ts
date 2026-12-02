@@ -30,7 +30,6 @@ export function planQuery(reader: StoreReader, text: string): QueryPlan {
   return query === undefined ? { route: 'text', text } : { route: 'facts', query };
 }
 
-/** A text search: the query, the number of hits wanted and the filters. */
 export interface TextSearch {
   readonly text: string;
   readonly k: number;

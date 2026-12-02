@@ -11,7 +11,7 @@ const usage = `Usage: habitat bench <tasks|run|report> [options]
 
   tasks    Generate a task set from a snapshot, deterministically by seed.
   run      Run the benchmark: --dry with a scripted model, --estimate, or a live run.
-  report   Print the results of a run folder: habitat bench report --run <dir> [--detail].
+  report   Print the results of a run folder, and with --chart <file> draw them as SVG.
 
 Options:
   -h, --help   Show this message.
@@ -19,7 +19,7 @@ Options:
 Run habitat bench <subcommand> --help for its options.
 `;
 
-const reportUsageText = `Usage: habitat bench report --run <dir> [--detail] [--prices <file>]
+const reportUsageText = `Usage: habitat bench report --run <dir> [--detail] [--prices <file>] [--chart <file>]
 
 Prints the benchmark results of the run folder <dir> as Markdown, as habitat report --run
 does.
@@ -31,6 +31,7 @@ Options:
   --detail         Add the detailed sections.
   --prices <file>  Price table for the web search fee in --detail (default
                    bench/prices.json).
+  --chart <file>   Also write the results chart of the run as SVG.
   -h, --help       Show this message.
 `;
 

@@ -115,7 +115,6 @@ export function problemHeaders(): Record<string, string> {
   return { ...SECURITY_HEADERS, 'cache-control': NO_STORE, 'content-type': PROBLEM_TYPE };
 }
 
-/** A problem document as a fetch `Response`. */
 export function problemResponse(
   error: HabitatError,
   status?: ProblemStatus,
@@ -128,7 +127,6 @@ export function problemResponse(
   });
 }
 
-/** `internalProblem()` as a fetch `Response`. */
 export function internalProblemResponse(): Response {
   const doc = internalProblem();
   return new Response(doc.body, { status: doc.status, headers: problemHeaders() });

@@ -15,7 +15,6 @@ export interface ReachPolicy {
   readonly port: number | null;
 }
 
-/** The headers the reach check reads. */
 export interface ReachHeaders {
   readonly host: string | undefined;
   readonly origin: string | undefined;

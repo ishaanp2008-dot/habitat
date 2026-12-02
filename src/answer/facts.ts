@@ -26,7 +26,6 @@ export class CellResolver {
   readonly #entities = new Map<string, EntityResolution>();
   readonly #metrics = new Map<string, MetricResolution>();
 
-  /** A resolver over one snapshot. */
   constructor(reader: StoreReader) {
     this.#reader = reader;
   }

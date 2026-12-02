@@ -68,7 +68,6 @@ export class HashingEmbedder implements Embedder {
     return vector;
   }
 
-  /** Resolves to one vector per text, in input order. */
   embed(texts: readonly string[]): Promise<Float32Array[]> {
     return Promise.resolve(texts.map((text) => this.embedOne(text)));
   }

@@ -8,8 +8,7 @@ import type {
   PlanItem,
   SourceAdapter,
 } from '../contracts/source.ts';
-import { fixedClock, type Clock } from '../core/clock.ts';
-import type { IsoTimestamp } from '../core/date.ts';
+import { fixedClock, type Clock, type IsoTimestamp } from '../core/date.ts';
 import { err, ok, type Result } from '../core/result.ts';
 import { passage, passageDraft } from '../store/testing.ts';
 import { blobName } from './blobs.ts';
@@ -23,13 +22,10 @@ export type SyntheticParsed =
   | { readonly kind: 'list'; readonly names: string[] }
   | { readonly kind: 'text'; readonly text: string };
 
-/** The synthetic list file. */
 export const listUrl = 'https://list.test/sections.json';
 
-/** The synthetic file of one section. */
 export const sectionUrl = (name: string): string => `https://list.test/section/${name}.json`;
 
-/** UTF-8 bytes of `text`. */
 export const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
 
 const decode = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
@@ -108,7 +104,6 @@ export class MemoryBlobs implements BlobStore {
     return name;
   }
 
-  /** The bytes held under `name`. */
   get(name: Sha256Hex): Uint8Array | undefined {
     return this.held.get(name);
   }

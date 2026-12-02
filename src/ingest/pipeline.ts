@@ -9,7 +9,7 @@ import type {
   SourceAdapter,
 } from '../contracts/source.ts';
 import type { ChunkDraft, CommitResult, EntityLabels, StoreWriter } from '../contracts/store.ts';
-import type { Clock } from '../core/clock.ts';
+import type { Clock } from '../core/date.ts';
 import { err, ok, type Result } from '../core/result.ts';
 import { blobName, type FetchLog } from './blobs.ts';
 import type { ReplayLog } from './replay.ts';
@@ -206,7 +206,6 @@ export interface IngestRun<Config, Parsed> {
   readonly detail?: (fetched: readonly Fetched<Parsed>[]) => readonly (readonly [string, string])[];
 }
 
-/** What an ingest needs from outside. */
 export interface IngestDeps {
   readonly source: ByteSource;
   readonly store: StoreWriter;
@@ -214,7 +213,6 @@ export interface IngestDeps {
   readonly clock: Clock;
 }
 
-/** What one ingest did. */
 export interface IngestReport {
   readonly source: SourceId;
   /** Plan items in all, over every round of planning. */

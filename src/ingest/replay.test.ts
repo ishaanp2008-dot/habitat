@@ -1,8 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { fixedClock } from '../core/clock.ts';
-import type { IsoTimestamp } from '../core/date.ts';
+import { fixedClock, type IsoTimestamp } from '../core/date.ts';
 import { memoryStore, tempDir } from '../store/testing.ts';
 import { blobName, DiskBlobStore, FetchLog } from './blobs.ts';
 import { readFixtureLog, storeReplayLog, type ReplayLog } from './replay.ts';

@@ -183,9 +183,9 @@ function checkRunFolder(deps: RunDeps): Result<null, HabitatError> {
  * When the budget guard refuses a request, or the provider reports its spending limit, no new
  * trial starts; trials in flight finish. The trial that was stopped gets a transcript and a record
  * with `E_BUDGET_CAP` or `E_SPEND_LIMIT` (`RUN_STOP_CODES`), which the report does not score
- * and a resumed run replaces. Every attempt keeps its own transcript. With `concurrency` above 1, reservations
- * held by trials in flight count against the cap, so a trial can be refused, and the run stop as
- * `budget_cap`, while some budget is still unspent; that trial runs again on resume.
+ * and a resumed run replaces. Every attempt keeps its own transcript. With `concurrency` above 1,
+ * reservations held by trials in flight count against the cap, so a trial can be refused, and the
+ * run stop as `budget_cap`, while some budget is still unspent; that trial runs again on resume.
  *
  * Fails before any request when the configuration, tasks, arms or prices do not fit together, the
  * folder holds another run, or its `run.json` or spend ledger is malformed.

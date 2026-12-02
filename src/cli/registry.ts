@@ -22,7 +22,6 @@ export const commands: readonly Command[] = [
   measureCommand,
 ];
 
-/** The command called `name`, or undefined when there is none. */
 export function findCommand(
   name: string,
   from: readonly Command[] = commands,

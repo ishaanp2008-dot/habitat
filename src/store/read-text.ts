@@ -44,7 +44,6 @@ export function readPassageAt(
   return selectPassage(readPassageVersions(ctx, entity, path), validAt, known);
 }
 
-/** One passage version by id. */
 export function readPassage(ctx: ReadContext, id: RecordId): StoredPassage | undefined {
   const row = ctx.statements.get1(
     'SELECT * FROM passage WHERE id = ? AND seq <= ?',

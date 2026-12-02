@@ -40,7 +40,6 @@ export class ScriptedModel implements ModelClient {
     this.model = model;
   }
 
-  /** The requests made so far, in order. */
   get requests(): readonly RecordedRequest[] {
     return this.#requests;
   }
@@ -67,7 +66,6 @@ export class ScriptedModel implements ModelClient {
 /** Fixed usage for scripted turns, so dry runs exercise the cost path with known numbers. */
 export const SCRIPTED_USAGE: UsageTotals = { ...ZERO_USAGE, inputTokens: 1000, outputTokens: 100 };
 
-/** A scripted turn with the given blocks and stop reason. */
 export function scriptedTurn(
   content: readonly ModelBlock[],
   stopReason: StopReason,
@@ -76,22 +74,18 @@ export function scriptedTurn(
   return { kind: 'turn', turn: { content, stopReason, usage, replay: null } };
 }
 
-/** A scripted turn that ends with text only. */
 export function scriptedText(text: string, stopReason: StopReason = 'end_turn'): ScriptStep {
   return scriptedTurn([{ type: 'text', text }], stopReason);
 }
 
-/** A scripted turn that calls one client tool. */
 export function scriptedToolCall(id: string, name: string, input: unknown): ScriptStep {
   return scriptedTurn([{ type: 'tool_use', id, name, input }], 'tool_use');
 }
 
-/** A scripted turn that calls `submit_answer` with `answer`. */
 export function scriptedSubmit(id: string, answer: SubmitAnswer): ScriptStep {
   return scriptedToolCall(id, 'submit_answer', answer);
 }
 
-/** A scripted failed request. */
 export function scriptedFailure(failure: ModelFailure): ScriptStep {
   return { kind: 'failure', failure };
 }

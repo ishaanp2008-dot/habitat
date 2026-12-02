@@ -74,29 +74,24 @@ export class FakeService implements AnswerService {
     return this.failure === null ? ok(value) : err(this.failure);
   }
 
-  /** Records the call and answers with the canned envelope. */
   facts(input: FactsInput): Result<Envelope, HabitatError> {
     return this.#answer({ method: 'facts', input }, cannedEnvelope(this.snapshot));
   }
 
-  /** Records the call and answers with the canned envelope. */
   search(input: SearchInput): Promise<Result<Envelope, HabitatError>> {
     return Promise.resolve().then(() =>
       this.#answer({ method: 'search', input }, cannedEnvelope(this.snapshot)),
     );
   }
 
-  /** Records the call and answers with the canned envelope. */
   passage(input: PassageInput): Result<Envelope, HabitatError> {
     return this.#answer({ method: 'passage', input }, cannedEnvelope(this.snapshot));
   }
 
-  /** Records the call and answers with the canned envelope. */
   history(input: HistoryInput): Result<Envelope, HabitatError> {
     return this.#answer({ method: 'history', input }, cannedEnvelope(this.snapshot));
   }
 
-  /** Records the call and answers with the canned status. */
   status(): Result<StatusAnswer, HabitatError> {
     return this.#answer(
       { method: 'status', input: null },

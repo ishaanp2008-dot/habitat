@@ -1,7 +1,7 @@
 import type { AnswerService } from '../contracts/service.ts';
 import type { CoverageStatus, Envelope, StatusAnswer } from '../contracts/envelope.ts';
 import { ANSWER_FORMAT } from '../contracts/envelope.ts';
-import type { HabitatError } from '../contracts/errors.ts';
+import { notFound, type HabitatError } from '../contracts/errors.ts';
 import type { IsoDate } from '../contracts/ids.ts';
 import type { Known, KnownDate, StoreReader } from '../contracts/store.ts';
 import { MAX_TOKENS_CEILING, type SearchInput } from '../contracts/tools.ts';
@@ -13,7 +13,6 @@ import { buildEnvelope } from './envelope.ts';
 import { readFacts } from './facts.ts';
 import { readHistory } from './history.ts';
 import type { AnswerItem } from './items.ts';
-import { notFound } from './not-found.ts';
 import { fittingCount } from './pack.ts';
 import { readPassage, type PassageTarget } from './passage.ts';
 

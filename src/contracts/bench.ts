@@ -23,7 +23,6 @@ export const BENCH_CANARY = 'habitat-bench-canary 6b0f3c2e-94d1-4a57-8e2b-1f7c5a
  */
 export const TASK_FAMILIES = ['lookup', 'comparison', 'point_in_time', 'unanswerable'] as const;
 
-/** A task family. */
 export type TaskFamily = (typeof TASK_FAMILIES)[number];
 
 const decimalString = z.string().regex(/^(?:0|-?(?:0\.\d*[1-9]|[1-9]\d*(?:\.\d*[1-9])?))$/);
@@ -75,10 +74,8 @@ export const taskSchema = z
     message: 'tolerance is set for number tasks and only for them',
   });
 
-/** A validated task. */
 export type Task = z.output<typeof taskSchema>;
 
-/** The gold of a task. */
 export type Gold = Task['gold'];
 
 /**

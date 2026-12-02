@@ -52,7 +52,6 @@ export const DEFAULT_MODEL = 'claude-sonnet-5-5';
 /** Builds the model client of a live run: `createAnthropicModel`, or a test's stand-in. */
 export type LiveModelFactory = typeof createAnthropicModel;
 
-/** The help text of `habitat bench run`. */
 const RUN_USAGE = `Usage: habitat bench run --tasks <file> --snapshot <file> (--dry | --estimate | --budget <usd>) [options]
 
 Runs every task in every arm, trials times, and writes run.json, records.jsonl, spend.jsonl and

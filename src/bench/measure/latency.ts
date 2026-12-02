@@ -10,7 +10,6 @@ import { formatCount, formatMs, percentiles, type Percentiles } from './common.t
 /** The answer routes a latency mix calls. */
 const REQUEST_KINDS = ['facts', 'search', 'passage', 'history'] as const;
 
-/** One answer route. */
 export type RequestKind = (typeof REQUEST_KINDS)[number];
 
 /** One request of the mix: its route and its path with the query string. */

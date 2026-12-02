@@ -30,7 +30,6 @@ export interface Reachability {
   readonly allowedOrigins?: readonly string[];
 }
 
-/** Options of the HTTP handler: who may reach it, and how results are rendered. */
 export interface McpHttpOptions extends McpServerOptions, Reachability {}
 
 /**

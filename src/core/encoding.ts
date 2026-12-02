@@ -99,7 +99,6 @@ export class Writer {
     return this.string(value ? '1' : '0');
   }
 
-  /** Writes raw bytes. */
   bytes(value: Uint8Array): this {
     return this.#field(Uint8Array.from(value));
   }

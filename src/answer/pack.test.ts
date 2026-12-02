@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { NotFound } from '../contracts/errors.ts';
+import { notFound, type NotFound } from '../contracts/errors.ts';
 import type { IsoDate } from '../contracts/ids.ts';
 import type { AnswerItem } from './items.ts';
-import { notFound } from './not-found.ts';
 import { cutToFit, fittingCount, itemTokens, MAX_OMITTED_IDS, packItems } from './pack.ts';
 import { idOf, sampleFact, sampleHit, samplePassage } from './testing.ts';
 

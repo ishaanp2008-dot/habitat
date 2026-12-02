@@ -46,7 +46,6 @@ export const company = (n = 1): EntityKey => `sec:cik:${String(n).padStart(10, '
 /** A synthetic eCFR part key. */
 export const part = (n = 1): EntityKey => `ecfr:99:${String(n)}` as EntityKey;
 
-/** A concept id. */
 export const concept = (tag = 'Revenues'): ConceptId => `us-gaap:${tag}` as ConceptId;
 
 /** The value of a test helper that must succeed; throws with the error code otherwise. */
@@ -145,7 +144,6 @@ export function passage(
   };
 }
 
-/** A tagged passage draft. */
 export const passageDraft = (record: PassageDraft): Draft => ({ kind: 'passage', record });
 
 /**

@@ -151,7 +151,6 @@ export interface MethodScores {
   readonly sentence: RetrievalScores;
 }
 
-/** Scores `rank` over all queries and over each source. */
 export async function methodScores(
   method: MethodScores['method'],
   queries: readonly RetrievalQuery[],

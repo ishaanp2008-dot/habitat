@@ -1,5 +1,5 @@
 import type { FactAnswer, TagConflict } from '../contracts/envelope.ts';
-import type { NotFound } from '../contracts/errors.ts';
+import { notFound, type NotFound } from '../contracts/errors.ts';
 import type { ConceptId, Decimal } from '../contracts/ids.ts';
 import type { StoredEntity } from '../contracts/records.ts';
 import type { FactRow, Known, PeriodKey, StoreReader } from '../contracts/store.ts';
@@ -20,7 +20,6 @@ import {
   type ConcretePeriod,
 } from './fact-groups.ts';
 import { placePeriod } from './fact-place.ts';
-import { notFound } from './not-found.ts';
 
 /** One cell of a facts request, resolved as far as resolution goes, with the text it echoes. */
 export interface Cell {

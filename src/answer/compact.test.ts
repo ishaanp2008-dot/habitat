@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Envelope, FactInput, StatusAnswer } from '../contracts/envelope.ts';
-import type { NotFound } from '../contracts/errors.ts';
+import { notFound, type NotFound } from '../contracts/errors.ts';
 import type { Accession, ConceptId, Decimal, EntityKey, IsoDate } from '../contracts/ids.ts';
 import {
   fiscalLabelText,
@@ -12,7 +12,6 @@ import {
   renderPassage,
   renderStatus,
 } from './compact.ts';
-import { notFound } from './not-found.ts';
 import { idOf, sampleFact, sampleHit, samplePassage } from './testing.ts';
 
 const day = (text: string): IsoDate => text as IsoDate;

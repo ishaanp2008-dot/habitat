@@ -134,7 +134,6 @@ export function renderHit(hit: SearchHit): string {
   return [`hit ${hit.kind} ${hit.ref} | ${how} | ${terms}`, hit.heading, hit.text].join('\n');
 }
 
-/** A history row as one line. */
 export function renderHistory(entry: HistoryEntry): string {
   if (entry.kind === 'fact') {
     const { source } = entry;
@@ -145,7 +144,6 @@ export function renderHistory(entry: HistoryEntry): string {
   return `version ${entry.id} | valid from ${entry.validFrom}${floor} | known from ${entry.knownFrom}${removed}`;
 }
 
-/** The compact text of one packable item. */
 export function renderItem(item: AnswerItem): string {
   switch (item.kind) {
     case 'fact':

@@ -1,5 +1,12 @@
 import { createHash } from 'node:crypto';
-import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CLOSED_ARM } from '../agent/arms.ts';
@@ -256,9 +263,53 @@ describe('habitat report', () => {
     );
   });
 
+  it('writes the chart with --chart and prints the same report, naming the file on stderr', async () => {
+    await dryRun();
+    const plain = await report(['--run', runDir]);
+    const chartPath = join(dir.path, 'out', 'chart.svg');
+    const drawn = await report(['--run', runDir, '--chart', 'out/chart.svg']);
+    expect(drawn).toEqual({ code: 0, out: plain.out, err: `habitat: wrote ${chartPath}\n` });
+    const svg = readFileSync(chartPath, 'utf8');
+    expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" version="1\.1" /);
+    expect(svg).toContain('<title>Dry run of the benchmark, scripted on 2 tasks</title>');
+    expect(svg).toContain('>2 of 2 correct</text>');
+    expect((await report(['--run', runDir, '--detail', '--chart', chartPath])).out).toBe(
+      (await report(['--run', runDir, '--detail'])).out,
+    );
+    expect(readFileSync(chartPath, 'utf8')).toBe(svg);
+    expect(existsSync(`${chartPath}.partial`)).toBe(false);
+  });
+
+  it('refuses --chart without --run, for a run with nothing to draw, and where it cannot write', async () => {
+    expect(await report(['--chart', 'chart.svg'])).toEqual({
+      code: 2,
+      out: '',
+      err: 'habitat: E_BAD_INPUT: --chart is used only with --run; run habitat report --help.\n',
+    });
+    mkdirSync(runDir);
+    writeFileSync(join(runDir, RUN_FILES.config), JSON.stringify(config));
+    expect(await report(['--run', runDir, '--chart', 'chart.svg'])).toEqual({
+      code: 1,
+      out: '',
+      err: `habitat: E_BAD_INPUT: ${runDir}: the run holds no trial record yet, so there is no chart to draw.\n`,
+    });
+    expect(existsSync(join(dir.path, 'chart.svg'))).toBe(false);
+    await dryRun();
+    writeFileSync(join(dir.path, 'file'), '');
+    const blocked = await report(['--run', runDir, '--chart', 'file/chart.svg']);
+    expect(blocked.code).toBe(1);
+    expect(blocked.out).toBe('');
+    expect(blocked.err).toMatch(
+      /^habitat: E_BAD_INPUT: cannot write .*chart\.svg \(\w+\); pass --chart a file path in a folder you can write\.\n$/,
+    );
+  });
+
   it('prints its help, and is a usage error for an unknown option or an argument', async () => {
     const help = (await report(['--help'])).out;
-    expect(help).toMatch(/^Usage: habitat report \[--run <dir>\] \[--detail\] \[--prices <file>\]/);
+    expect(help).toMatch(
+      /^Usage: habitat report \[--run <dir>\] \[--detail\] \[--prices <file>\] \[--chart <file>\]/,
+    );
+    expect(help).toContain('--chart <file> also writes');
     expect(help).toContain('--detail adds outcomes by kind and by task');
     expect(await report(['--json'])).toMatchObject({ code: 2 });
     expect((await report(['extra'])).err).toBe(
@@ -270,7 +321,7 @@ describe('habitat report', () => {
 describe('habitat bench report', () => {
   it('prints what habitat report prints for the same folder and flags', async () => {
     await dryRun();
-    for (const flags of [[], ['--detail']]) {
+    for (const flags of [[], ['--detail'], ['--chart', 'chart.svg']]) {
       const direct = await report(['--run', runDir, ...flags]);
       expect(await habitat(['bench', 'report', '--run', runDir, ...flags])).toEqual(direct);
     }
@@ -285,5 +336,6 @@ describe('habitat bench report', () => {
     const help = (await habitat(['bench', 'report', '--help'])).out;
     expect(help).toMatch(/^Usage: habitat bench report --run <dir> \[--detail\]/);
     expect(help).toContain('--detail adds outcomes by kind and by task');
+    expect(help).toContain('--chart <file>   Also write the results chart of the run as SVG.');
   });
 });

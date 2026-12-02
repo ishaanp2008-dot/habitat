@@ -7,7 +7,6 @@ export interface EmbeddingTensor {
   readonly data: Float32Array;
 }
 
-/** A loaded feature-extraction pipeline. */
 export type FeatureExtractor = (
   texts: string[],
   options: { readonly pooling: 'cls'; readonly normalize: true },

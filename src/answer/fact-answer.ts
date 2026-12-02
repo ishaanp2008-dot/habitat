@@ -18,7 +18,6 @@ export function filingUrl(filing: StoredFiling): string {
   return `https://www.sec.gov/Archives/edgar/data/${cik}/${folder}/${filing.accession}-index.htm`;
 }
 
-/** The source block of a fact read from `filing`. */
 export function factSource(filing: StoredFiling): FactSource {
   return {
     accession: filing.accession,

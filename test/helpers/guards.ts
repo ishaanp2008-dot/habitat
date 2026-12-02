@@ -2,7 +2,8 @@ import fc from 'fast-check';
 import net from 'node:net';
 
 // Guards for the test process: tests run offline, never read the real clock and can never reach a
-// paid API. test/helpers/setup.ts installs them before every test file.
+// paid API. vitest.config.ts runs this file before every test file, and the call at its end
+// installs them.
 
 /** Environment variables the Anthropic SDK reads a credential from. */
 const credentialVariables = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'] as const;
@@ -138,3 +139,5 @@ export function installGuards(env: NodeJS.ProcessEnv): void {
     },
   });
 }
+
+installGuards(process.env);

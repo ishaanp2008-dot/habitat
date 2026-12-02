@@ -19,7 +19,6 @@ export function near(a: IsoDate, b: IsoDate): boolean {
   return Math.abs(daysBetween(a, b)) <= DATE_TOLERANCE_DAYS;
 }
 
-/** The calendar year of a date. */
 export function yearOf(date: IsoDate): number {
   return Number(date.slice(0, 4));
 }

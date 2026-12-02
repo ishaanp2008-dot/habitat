@@ -70,7 +70,6 @@ export function classOfQuarter(quarter: FiscalQuarter): DurationClass {
   return quarterClasses[quarter];
 }
 
-/** The value a candidate holds. */
 export function candidateDecimal(value: CandidateValue): Decimal {
   return value.kind === 'head' ? value.head.head.assertion.value : value.derivation.quarter.value;
 }

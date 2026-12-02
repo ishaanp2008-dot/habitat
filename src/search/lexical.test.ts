@@ -1,7 +1,8 @@
 import fc from 'fast-check';
 import type { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { MAX_QUERY_CHARS, MAX_SEARCH_TERMS, type EntityKey } from '../contracts/index.ts';
+import type { EntityKey } from '../contracts/ids.ts';
+import { MAX_QUERY_CHARS, MAX_SEARCH_TERMS } from '../contracts/tools.ts';
 import { matchExpression, queryTokens } from './fts-query.ts';
 import {
   COMMON_TERM_SHARE,

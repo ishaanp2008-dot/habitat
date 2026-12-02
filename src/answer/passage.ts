@@ -1,17 +1,14 @@
 import type { PassageAnswer } from '../contracts/envelope.ts';
-import type { HabitatError, NotFound } from '../contracts/errors.ts';
+import { notFound, type HabitatError, type NotFound } from '../contracts/errors.ts';
 import type { IsoDate, RecordId } from '../contracts/ids.ts';
 import type { StoredCoverage, StoredPassage } from '../contracts/records.ts';
 import type { KnownDate, StoreReader } from '../contracts/store.ts';
 import { err, ok, type Result } from '../core/result.ts';
 import { parseCitation, type Citation } from '../search/structured/citation.ts';
 import { nearNames } from '../search/structured/entity.ts';
-import { notFound } from './not-found.ts';
 
-/** What a passage request asks for: one citation, or one version by id. */
 export type PassageTarget = { readonly citation: string } | { readonly id: RecordId };
 
-/** The passage found, or the reason there is none. */
 export type PassageOutcome =
   | { readonly kind: 'passage'; readonly passage: PassageAnswer }
   | { readonly kind: 'not_found'; readonly notFound: NotFound };

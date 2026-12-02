@@ -7,6 +7,7 @@ import {
   compareIsoDates,
   compareIsoTimestamps,
   daysBetween,
+  fixedClock,
   fromDayNumber,
   parseIsoDate,
   parseIsoTimestamp,
@@ -273,5 +274,13 @@ describe('parseIsoTimestamp', () => {
         ).toBe(Math.sign(a - b));
       }),
     );
+  });
+});
+
+describe('fixedClock', () => {
+  it('reads the same instant every time', () => {
+    const clock = fixedClock(timestamp('2026-12-01T18:51:00.000Z'));
+    expect(clock.now()).toBe('2026-12-01T18:51:00.000Z');
+    expect(clock.now()).toBe('2026-12-01T18:51:00.000Z');
   });
 });

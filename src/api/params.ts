@@ -20,7 +20,6 @@ export interface ParamSpec {
   readonly kind: 'text' | 'list' | 'int' | 'bool';
 }
 
-/** The query parameters of one route, by parameter name. */
 export type ParamTable = Readonly<Record<string, ParamSpec>>;
 
 const text = (field: string): ParamSpec => ({ field, kind: 'text' });

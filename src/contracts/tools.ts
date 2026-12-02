@@ -145,7 +145,6 @@ export const historyInput = z
     { message: 'give entity, metric and period together, or citation alone' },
   );
 
-/** Input of `habitat_status`. */
 export const statusInput = z.strictObject({ snapshot: snapshotRef.optional() });
 
 /** The validated input of `habitat_search`, defaults filled in. */
@@ -156,7 +155,6 @@ export type FactsInput = z.output<typeof factsInput>;
 export type PassageInput = z.output<typeof passageInput>;
 /** The validated input of `habitat_history`, defaults filled in. */
 export type HistoryInput = z.output<typeof historyInput>;
-/** The validated input of `habitat_status`. */
 export type StatusInput = z.output<typeof statusInput>;
 
 /** What each tool returns in `structuredContent`; the model sees the compact text rendering. */
@@ -168,7 +166,6 @@ export interface ToolOutputs {
   readonly habitat_status: StatusAnswer;
 }
 
-/** The name of a Habitat tool. */
 export type ToolName = keyof ToolOutputs;
 
 /** A read-only tool: its name, a fixed description and the schema that validates its input. */
@@ -225,7 +222,6 @@ export const TOOLS = [
 /** The kinds of answer an agent can submit. */
 export const ANSWER_KINDS = ['number', 'date', 'text', 'not_found'] as const;
 
-/** The kind of a submitted or expected answer. */
 export type AnswerKind = (typeof ANSWER_KINDS)[number];
 
 /**
@@ -241,7 +237,6 @@ export const submitAnswerInput = z.strictObject({
   citations: z.array(text).max(MAX_CITATIONS),
 });
 
-/** A validated `submit_answer` call. */
 export type SubmitAnswer = z.output<typeof submitAnswerInput>;
 
 /** The `submit_answer` tool, identical in every arm. */

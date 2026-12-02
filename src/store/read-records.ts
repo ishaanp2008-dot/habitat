@@ -53,7 +53,6 @@ export function readConceptsOf(ctx: ReadContext, entity: EntityKey): ConceptId[]
     .map((row) => text(row, 'concept') as ConceptId);
 }
 
-/** The filing with this accession. */
 export function readFiling(ctx: ReadContext, accession: Accession): StoredFiling | undefined {
   const row = ctx.statements.get1(
     'SELECT * FROM filing WHERE accession = ? AND seq <= ?',

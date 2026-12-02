@@ -91,7 +91,6 @@ export type ModelMessage =
     }
   | { readonly kind: 'assistant'; readonly turn: ModelTurn };
 
-/** A JSON Schema object describing a tool's input. */
 export type JsonSchemaObject = Readonly<Record<string, unknown>>;
 
 /**
@@ -148,7 +147,6 @@ export interface MonotonicClock {
   nowMs(): number;
 }
 
-/** Usage with every count at zero. */
 export const ZERO_USAGE: UsageTotals = {
   inputTokens: 0,
   outputTokens: 0,
@@ -159,7 +157,6 @@ export const ZERO_USAGE: UsageTotals = {
   webFetchRequests: 0,
 };
 
-/** The field-by-field sum of two usage blocks. */
 export function addUsage(a: UsageTotals, b: UsageTotals): UsageTotals {
   return {
     inputTokens: a.inputTokens + b.inputTokens,

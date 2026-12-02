@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
-    setupFiles: ['test/helpers/setup.ts'],
+    setupFiles: ['test/helpers/guards.ts'],
     // Property tests that build snapshot files run many cases; shared CI disks are slow.
     testTimeout: 60_000,
     coverage: {

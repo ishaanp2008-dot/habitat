@@ -151,12 +151,10 @@ export function negateDecimal(value: Decimal): Decimal {
   return (value.startsWith('-') ? value.slice(1) : `-${value}`) as Decimal;
 }
 
-/** The magnitude of `value`. */
 export function absDecimal(value: Decimal): Decimal {
   return (value.startsWith('-') ? value.slice(1) : value) as Decimal;
 }
 
-/** Whether `value` is zero. */
 export function isZero(value: Decimal): boolean {
   return value === '0';
 }

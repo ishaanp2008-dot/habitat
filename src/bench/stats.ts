@@ -1,7 +1,6 @@
 import { err, ok, type Result } from '../core/result.ts';
 import type { Rng } from '../core/rng.ts';
 
-/** A point estimate with the bounds of an interval around it. */
 export interface Interval {
   readonly estimate: number;
   readonly lower: number;
@@ -97,8 +96,8 @@ export function percentileBounds(values: readonly number[], level: number): [num
 
 /**
  * The mean of `a - b` over all units, with a percentile bootstrap interval that resamples whole
- * clusters with replacement, keeping each unit's pair together. The same `rng` state gives the same interval. Throws a RangeError for no units or bad
- * options.
+ * clusters with replacement, keeping each unit's pair together. The same `rng` state gives the
+ * same interval. Throws a RangeError for no units or bad options.
  */
 export function pairedBootstrapDifference(
   units: readonly PairedUnit[],
@@ -117,7 +116,6 @@ export function pairedBootstrapDifference(
   return { estimate, lower, upper };
 }
 
-/** One observation, in cluster `cluster`. */
 export interface ClusteredValue {
   readonly cluster: string;
   readonly value: number;

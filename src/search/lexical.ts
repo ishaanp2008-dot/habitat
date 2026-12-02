@@ -1,16 +1,7 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
-import {
-  MAX_QUERY_CHARS,
-  MAX_SEARCH_TERMS,
-  type ChunkHit,
-  type ConceptHit,
-  type ConceptId,
-  type EntityKey,
-  type IsoDate,
-  type KnownDate,
-  type RecordId,
-  type SourceId,
-} from '../contracts/index.ts';
+import type { ConceptId, EntityKey, IsoDate, RecordId, SourceId } from '../contracts/ids.ts';
+import type { ChunkHit, ConceptHit, KnownDate } from '../contracts/store.ts';
+import { MAX_QUERY_CHARS, MAX_SEARCH_TERMS } from '../contracts/tools.ts';
 import { toHex } from '../core/hash.ts';
 import { matchExpression, queryTokens } from './fts-query.ts';
 import { SCORE_SCALE } from './score.ts';

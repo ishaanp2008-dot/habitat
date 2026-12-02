@@ -1,5 +1,5 @@
 import type { HistoryEntry } from '../contracts/envelope.ts';
-import type { HabitatError } from '../contracts/errors.ts';
+import { notFound, type HabitatError } from '../contracts/errors.ts';
 import type { Known, StoreReader } from '../contracts/store.ts';
 import { sha256, toHex } from '../core/hash.ts';
 import { err, ok, type Result } from '../core/result.ts';
@@ -8,7 +8,6 @@ import { factSource } from './fact-answer.ts';
 import { readCell } from './fact-cell.ts';
 import { CellResolver } from './facts.ts';
 import type { AnswerItem } from './items.ts';
-import { notFound } from './not-found.ts';
 import { partCoverage, sectionOutside } from './passage.ts';
 import { nearNames } from '../search/structured/entity.ts';
 
