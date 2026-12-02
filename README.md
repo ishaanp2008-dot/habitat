@@ -289,7 +289,7 @@ payable at the end of its fiscal 2017, which five filings reported and the last 
 ```mermaid
 flowchart LR
   V["Valid time: what the value describes<br/>Apple accounts payable at 2017-09-30"]
-  subgraph K["Known time: when each filing published a value for that date"]
+  subgraph K["Known time: filing dates"]
     direction LR
     F1["2017-11-03, 10-K<br/>49049000000<br/>first"]
     F2["2018-02-02 and 2018-05-02, 10-Q<br/>49049000000<br/>confirmed"]
