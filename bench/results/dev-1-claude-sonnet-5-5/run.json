@@ -1,0 +1,21 @@
+{
+  "model": "claude-sonnet-5-5",
+  "arms": [
+    "habitat",
+    "browse",
+    "closed"
+  ],
+  "trials": 3,
+  "seed": "dev-1",
+  "taskFile": "bench/tasks/dev.json",
+  "taskFileSha256": "28c80ea2ddc4ef9233b7408ffcd6c8cad8f78f30dd44b9e5b9a2659ca59b0196",
+  "snapshot": "76a5b1a36e681313d95e279347a8ddd702f349771fe8bfaf7f5bef716b915c85",
+  "maxTokensPerRequest": 16000,
+  "limits": {
+    "requests": 30,
+    "wallMs": 600000,
+    "inputTokens": 2000000
+  },
+  "capMicroUsd": 25000000,
+  "dryRun": false
+}

@@ -1,0 +1,10 @@
+{"kind":"start","atMs":0,"task":"regulation-01","arm":"habitat","trial":3}
+{"kind":"request","atMs":0.07790000003296882,"turn":1}
+{"kind":"response","atMs":1057.2097000000067,"turn":1,"stopReason":"tool_use","usage":{"inputTokens":4,"outputTokens":59,"cacheWrite5mTokens":0,"cacheWrite1hTokens":0,"cacheReadTokens":2826,"webSearchRequests":0,"webFetchRequests":0},"text":""}
+{"kind":"tool_call","atMs":1057.2162000000244,"turn":1,"name":"habitat_history","input":{"citation":"12 CFR 1026.43"}}
+{"kind":"tool_result","atMs":1058.5452000000514,"turn":1,"name":"habitat_history","isError":false,"text":"habitat snapshot 76a5b1a36e68 | published 2026-11-06 | known latest\nversion 9381659aff693187c3677e52921774671ee44357cb3f6943fa44a9cefbdfd4c3 | valid from 2017-01-01 (coverage floor) | known from 2017-01-01\nversion 4a1d3ed7ca5959676d387c3f6514b9f064e0e06c38cc37e5cc0e0187152d2187 | valid from 2021-02-05 | known from 2021-02-05\nversion 8a1b266eadf18b074991d7f4dc36f9e59eed785f16ea8ca2ccebb159e995a333 | valid from 2021-03-01 | known from 2021-03-01"}
+{"kind":"request","atMs":1058.5552000000607,"turn":2}
+{"kind":"response","atMs":2335.0918999999994,"turn":2,"stopReason":"tool_use","usage":{"inputTokens":2,"outputTokens":110,"cacheWrite5mTokens":0,"cacheWrite1hTokens":0,"cacheReadTokens":3136,"webSearchRequests":0,"webFetchRequests":0},"text":""}
+{"kind":"tool_call","atMs":2335.09850000008,"turn":2,"name":"submit_answer","input":{"kind":"date","value":"2021-02-05","citations":["12 CFR 1026.43"]}}
+{"kind":"submit","atMs":2335.1208000000333,"answer":{"kind":"date","value":"2021-02-05","citations":["12 CFR 1026.43"]}}
+{"kind":"end","atMs":2335.127199999988,"outcome":"correct"}

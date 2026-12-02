@@ -1,0 +1,18 @@
+{"kind":"start","atMs":0,"task":"lookup-01","arm":"habitat","trial":1}
+{"kind":"request","atMs":0.07809999998426065,"turn":1}
+{"kind":"response","atMs":1441.6110000000335,"turn":1,"stopReason":"tool_use","usage":{"inputTokens":4,"outputTokens":157,"cacheWrite5mTokens":211,"cacheWrite1hTokens":0,"cacheReadTokens":2676,"webSearchRequests":0,"webFetchRequests":0},"text":""}
+{"kind":"tool_call","atMs":1441.6178000000073,"turn":1,"name":"habitat_facts","input":{"entities":["AAPL"],"metrics":["us-gaap:AccountsPayableCurrent"],"periods":["2010-06-26"],"known":"\"2026-11-06\""}}
+{"kind":"tool_result","atMs":1442.142600000021,"turn":1,"name":"habitat_facts","isError":true,"text":"E_BAD_INPUT: habitat_facts: known: expected latest, as_reported or a calendar date YYYY-MM-DD"}
+{"kind":"request","atMs":1442.1502000000328,"turn":2}
+{"kind":"response","atMs":2837.9238999999943,"turn":2,"stopReason":"tool_use","usage":{"inputTokens":2,"outputTokens":153,"cacheWrite5mTokens":215,"cacheWrite1hTokens":0,"cacheReadTokens":2887,"webSearchRequests":0,"webFetchRequests":0},"text":""}
+{"kind":"tool_call","atMs":2837.93200000003,"turn":2,"name":"habitat_facts","input":{"entities":["AAPL"],"metrics":["us-gaap:AccountsPayableCurrent"],"periods":["2010-06-26"],"known":"\"latest\""}}
+{"kind":"tool_result","atMs":2838.4275999999954,"turn":2,"name":"habitat_facts","isError":true,"text":"E_BAD_INPUT: habitat_facts: known: expected latest, as_reported or a calendar date YYYY-MM-DD"}
+{"kind":"request","atMs":2838.4370000000345,"turn":3}
+{"kind":"response","atMs":4159.0249000000185,"turn":3,"stopReason":"tool_use","usage":{"inputTokens":2,"outputTokens":138,"cacheWrite5mTokens":209,"cacheWrite1hTokens":0,"cacheReadTokens":3102,"webSearchRequests":0,"webFetchRequests":0},"text":"Odd; omit known."}
+{"kind":"tool_call","atMs":4159.035099999979,"turn":3,"name":"habitat_facts","input":{"entities":["AAPL"],"metrics":["us-gaap:AccountsPayableCurrent"],"periods":["2010-06-26"]}}
+{"kind":"tool_result","atMs":4165.179999999993,"turn":3,"name":"habitat_facts","isError":false,"text":"habitat snapshot 76a5b1a36e68 | published 2026-11-06 | known latest\nAAPL us-gaap:AccountsPayableCurrent end of Q3 FY2010 (2010-06-26) = 8469000000 USD | 10-Q filed 2010-07-21 acc 0001193125-10-162840 | 0 changed, 0 rescaled"}
+{"kind":"request","atMs":4165.194200000027,"turn":4}
+{"kind":"response","atMs":5462.220399999991,"turn":4,"stopReason":"tool_use","usage":{"inputTokens":2,"outputTokens":130,"cacheWrite5mTokens":268,"cacheWrite1hTokens":0,"cacheReadTokens":3311,"webSearchRequests":0,"webFetchRequests":0},"text":""}
+{"kind":"tool_call","atMs":5462.227100000018,"turn":4,"name":"submit_answer","input":{"kind":"number","value":"8469000000","unit":"USD","citations":["0001193125-10-162840"]}}
+{"kind":"submit","atMs":5462.257099999988,"answer":{"kind":"number","value":"8469000000","unit":"USD","citations":["0001193125-10-162840"]}}
+{"kind":"end","atMs":5462.265400000033,"outcome":"correct"}

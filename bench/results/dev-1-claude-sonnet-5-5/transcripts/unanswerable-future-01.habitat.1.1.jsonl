@@ -1,0 +1,22 @@
+{"kind":"start","atMs":0,"task":"unanswerable-future-01","arm":"habitat","trial":1}
+{"kind":"request","atMs":0.07409999996889383,"turn":1}
+{"kind":"response","atMs":1536.814699999988,"turn":1,"stopReason":"tool_use","usage":{"inputTokens":4,"outputTokens":141,"cacheWrite5mTokens":180,"cacheWrite1hTokens":0,"cacheReadTokens":2676,"webSearchRequests":0,"webFetchRequests":0},"text":""}
+{"kind":"tool_call","atMs":1536.8208999999333,"turn":1,"name":"habitat_facts","input":{"entities":["AAPL"],"metrics":["revenue"],"periods":["FY2034"],"known":"\"2026-11-06\""}}
+{"kind":"tool_result","atMs":1537.2709000000032,"turn":1,"name":"habitat_facts","isError":true,"text":"E_BAD_INPUT: habitat_facts: known: expected latest, as_reported or a calendar date YYYY-MM-DD"}
+{"kind":"request","atMs":1537.2788999999175,"turn":2}
+{"kind":"response","atMs":2829.752499999944,"turn":2,"stopReason":"tool_use","usage":{"inputTokens":2,"outputTokens":141,"cacheWrite5mTokens":199,"cacheWrite1hTokens":0,"cacheReadTokens":2856,"webSearchRequests":0,"webFetchRequests":0},"text":""}
+{"kind":"tool_call","atMs":2829.7576999999583,"turn":2,"name":"habitat_facts","input":{"entities":["AAPL"],"metrics":["revenue"],"periods":["FY2034"],"known":"\"2026-11-06\""}}
+{"kind":"tool_result","atMs":2830.1943999999203,"turn":2,"name":"habitat_facts","isError":true,"text":"E_BAD_INPUT: habitat_facts: known: expected latest, as_reported or a calendar date YYYY-MM-DD"}
+{"kind":"request","atMs":2830.2017999999225,"turn":3}
+{"kind":"response","atMs":4366.190199999954,"turn":3,"stopReason":"tool_use","usage":{"inputTokens":2,"outputTokens":146,"cacheWrite5mTokens":197,"cacheWrite1hTokens":0,"cacheReadTokens":3055,"webSearchRequests":0,"webFetchRequests":0},"text":"Odd; try latest."}
+{"kind":"tool_call","atMs":4366.196899999981,"turn":3,"name":"habitat_facts","input":{"entities":["AAPL"],"metrics":["revenue"],"periods":["FY2034"],"known":"\"latest\""}}
+{"kind":"tool_result","atMs":4366.641999999993,"turn":3,"name":"habitat_facts","isError":true,"text":"E_BAD_INPUT: habitat_facts: known: expected latest, as_reported or a calendar date YYYY-MM-DD"}
+{"kind":"request","atMs":4366.649800000014,"turn":4}
+{"kind":"response","atMs":5723.968200000003,"turn":4,"stopReason":"tool_use","usage":{"inputTokens":2,"outputTokens":127,"cacheWrite5mTokens":202,"cacheWrite1hTokens":0,"cacheReadTokens":3252,"webSearchRequests":0,"webFetchRequests":0},"text":"Maybe quotes issue; omit."}
+{"kind":"tool_call","atMs":5723.975399999996,"turn":4,"name":"habitat_facts","input":{"entities":["AAPL"],"metrics":["revenue"],"periods":["FY2034"]}}
+{"kind":"tool_result","atMs":5729.25689999992,"turn":4,"name":"habitat_facts","isError":false,"text":"habitat snapshot 76a5b1a36e68 | published 2026-11-06 | known latest\nnot found: AAPL revenue FY2034 | after_coverage (coverage) | nothing held after 2026-09-26"}
+{"kind":"request","atMs":5729.271199999959,"turn":5}
+{"kind":"response","atMs":7194.110400000005,"turn":5,"stopReason":"tool_use","usage":{"inputTokens":2,"outputTokens":143,"cacheWrite5mTokens":204,"cacheWrite1hTokens":0,"cacheReadTokens":3454,"webSearchRequests":0,"webFetchRequests":0},"text":""}
+{"kind":"tool_call","atMs":7194.120600000024,"turn":5,"name":"submit_answer","input":{"kind":"not_found","value":"FY2034 hasn't occurred yet; no XBRL data exists for Apple's revenue for that period (coverage ends 2026-09-26).","citations":[]}}
+{"kind":"submit","atMs":7194.15969999996,"answer":{"kind":"not_found","value":"FY2034 hasn't occurred yet; no XBRL data exists for Apple's revenue for that period (coverage ends 2026-09-26).","citations":[]}}
+{"kind":"end","atMs":7194.168599999975,"outcome":"abstained"}

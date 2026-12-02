@@ -1,0 +1,6 @@
+{"kind":"start","atMs":0,"task":"regulation-03","arm":"closed","trial":1}
+{"kind":"request","atMs":0.03089999995427206,"turn":1}
+{"kind":"response","atMs":8124.899700000009,"turn":1,"stopReason":"tool_use","usage":{"inputTokens":4,"outputTokens":965,"cacheWrite5mTokens":149,"cacheWrite1hTokens":0,"cacheReadTokens":644,"webSearchRequests":0,"webFetchRequests":0},"text":"I answered this from memory and did not check the eCFR point-in-time versions, so it is a best judgment rather than a verified result.\n\n12 CFR 1026.43 is Regulation Z's ability-to-repay and qualified mortgage rule. I believe it was amended at least once between 2017-05-11 and 2021-02-24, most likely by the 2017 TRID amendments, so the two texts would differ.\n\nThe December 2020 General QM and seasoned QM rules do not count towards this. They took effect on 2021-03-01, after 2021-02-24."}
+{"kind":"tool_call","atMs":8124.907399999967,"turn":1,"name":"submit_answer","input":{"kind":"text","value":"yes","citations":["12 CFR 1026.43"]}}
+{"kind":"submit","atMs":8124.934999999998,"answer":{"kind":"text","value":"yes","citations":["12 CFR 1026.43"]}}
+{"kind":"end","atMs":8124.938599999994,"outcome":"correct"}

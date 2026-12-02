@@ -1,0 +1,6 @@
+{"kind":"start","atMs":0,"task":"lookup-01","arm":"closed","trial":2}
+{"kind":"request","atMs":0.034500000008847564,"turn":1}
+{"kind":"response","atMs":10753.669899999979,"turn":1,"stopReason":"tool_use","usage":{"inputTokens":4,"outputTokens":1370,"cacheWrite5mTokens":0,"cacheWrite1hTokens":0,"cacheReadTokens":855,"webSearchRequests":0,"webFetchRequests":0},"text":""}
+{"kind":"tool_call","atMs":10753.678399999975,"turn":1,"name":"submit_answer","input":{"kind":"number","value":"8000000000","unit":"USD","citations":["Apple 10-Q for quarter ended 2010-06-26 (unverified estimate)"]}}
+{"kind":"submit","atMs":10753.712,"answer":{"kind":"number","value":"8000000000","unit":"USD","citations":["Apple 10-Q for quarter ended 2010-06-26 (unverified estimate)"]}}
+{"kind":"end","atMs":10753.716000000015,"outcome":"wrong"}
