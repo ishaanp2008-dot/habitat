@@ -6,6 +6,8 @@ export default defineConfig({
     setupFiles: ['test/helpers/guards.ts'],
     // Property tests that build snapshot files run many cases; shared CI disks are slow.
     testTimeout: 60_000,
+    // Setup hooks build the demo snapshot too, and the default of ten seconds has run out there.
+    hookTimeout: 60_000,
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
