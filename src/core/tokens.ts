@@ -1,6 +1,6 @@
 /**
  * An estimate of how many model tokens `text` costs, never an exact count: there is no offline
- * tokenizer for the model, so every budget built on this is labelled estimated. The rule is pinned:
+ * tokenizer for the model, so every budget built on this is labeled estimated. The rule is pinned:
  * `ceil(p / 2 + (b - p) / 3.5)`, where `b` is the UTF-8 byte length and `p` the number of bytes
  * that are ASCII digits or ASCII punctuation, which tokenize more densely than words. The result
  * is a non-negative integer, zero only for the empty string, and never decreases when text is

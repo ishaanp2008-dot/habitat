@@ -70,7 +70,7 @@ a value being read.
 
 `conceptGroups` in `src/answer/fact-groups.ts` asks the store for the period groups of each
 candidate concept. A period group is every slot of one company, concept and unit that shares a
-fiscal label. `groupFor` picks the group labelled FY2023 of the first candidate:
+fiscal label. `groupFor` picks the group labeled FY2023 of the first candidate:
 
 ```json
 {
@@ -463,7 +463,7 @@ schema), so the snapshot of an earlier commit still reads the labels it had. Slo
 concept and unit that carry the same label form a period group, which is the unit a read addresses.
 This is what absorbs filings that tag one period with dates a day apart: Tootsie Roll's cost of
 goods sold for the second quarter of 2013 was filed once as `2013-04-01..2013-06-29` and once as
-`2013-03-31..2013-06-29`, and both slots are one group with one history. Labelling refuses to group
+`2013-03-31..2013-06-29`, and both slots are one group with one history. Labeling refuses to group
 slots whose dates spread more than 7 days. A slot with no label is a group of one, addressed by its
 dates.
 

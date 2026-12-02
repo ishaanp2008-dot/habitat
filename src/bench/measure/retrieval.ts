@@ -11,7 +11,7 @@ import { formatRatio } from '../format.ts';
 /** Where a query's text came from: the section heading, or a sentence of the section. */
 export type QuerySource = 'heading' | 'sentence';
 
-/** A labelled passage query: its text and the section that is the right answer. */
+/** A labeled passage query: its text and the section that is the right answer. */
 export interface RetrievalQuery {
   readonly source: QuerySource;
   readonly text: string;
@@ -25,7 +25,7 @@ const MIN_SENTENCE_WORDS = 8;
  * A fixed set of passage queries drawn by `seed` from the snapshot's sections as current at each
  * part's up_to_date_as_of: each section's heading (without the section sign and number) and up to
  * `sentencesPerSection` of its sentences of at least `MIN_SENTENCE_WORDS` words, cut to the query
- * limit. The labelled answer of each is its section.
+ * limit. The labeled answer of each is its section.
  */
 export function retrievalQueries(
   reader: StoreReader,
@@ -108,7 +108,7 @@ export function serviceRanker(
 }
 
 /**
- * Scores `rank` on `queries`: the share whose labelled section is ranked first, the share where
+ * Scores `rank` on `queries`: the share whose labeled section is ranked first, the share where
  * it is in the first five, and the mean of 1 / its rank (0 when it is not ranked). Fails on the
  * first query the ranker refuses.
  */
@@ -178,7 +178,7 @@ function share(value: number): string {
 
 /**
  * The ablation table as Markdown, with why dense and fused are missing when they are, and the
- * caveat that queries sampled from the text favour lexical search.
+ * caveat that queries sampled from the text favor lexical search.
  */
 export function renderRetrieval(
   methods: readonly MethodScores[],
@@ -196,7 +196,7 @@ export function renderRetrieval(
     ...rows,
     '',
     'Queries are section headings and sentences sampled from the sections themselves, with the ' +
-      'section as the labelled answer. Queries copied from the text favour lexical search, so ' +
+      'section as the labeled answer. Queries copied from the text favor lexical search, so ' +
       'these numbers flatter it against dense search.',
   ];
   if (methods.some((m) => m.method === 'dense')) {

@@ -66,7 +66,7 @@ describe('estimateRun', () => {
     expect(estimate.totalMicroUsd).toBe(4725);
   });
 
-  it('is rendered labelled as an estimate, with the cap when there is one', () => {
+  it('is rendered labeled as an estimate, with the cap when there is one', () => {
     const estimate = estimateRun([record('closed', 1500, 10, 1)], 'm', ['closed'], 2, 1);
     const text = renderEstimate(estimate, 5_000_000);
     expect(text).toMatch(/^Estimate, not a measurement: /);

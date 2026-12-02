@@ -56,7 +56,7 @@ limits that matter most to a first reading; this is the full list.
 - **Search is lexical unless a local model is configured.** Dense ranking needs
   `HABITAT_MODEL_DIR` at build and serve time and the `@huggingface/transformers` package, which is
   not a dependency and is installed separately ([REFERENCE.md](REFERENCE.md#dense-search-optional)
-  has the steps; [NOTICE](../NOTICE) the licences). It reorders only what lexical search found, and
+  has the steps; [NOTICE](../NOTICE) the licenses). It reorders only what lexical search found, and
   has no measurement in this repository.
 - **There is no answer cache and no scheduled refresh.** The server answers every request from the
   one snapshot file it opened. Newer data arrives only when someone runs `habitat ingest`, builds a

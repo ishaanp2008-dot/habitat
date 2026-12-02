@@ -157,7 +157,7 @@ describe('habitat report', () => {
     });
   });
 
-  it('prints the table of a dry run from its folder, labelled as a dry run', async () => {
+  it('prints the table of a dry run from its folder, labeled as a dry run', async () => {
     await dryRun();
     const records = parseRecords(readFileSync(join(runDir, RUN_FILES.records), 'utf8'));
     expect(records).toHaveLength(4);

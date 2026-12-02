@@ -5,7 +5,7 @@ import { openFixtureStore } from '../../test/integration/answers/fixture-store.t
 import { groupFor, type ConceptGroups } from './fact-groups.ts';
 
 // Apple's revenue groups from the fixtures. Apple files no fourth quarter alone and the fixtures
-// hold no unlabelled duration, so those are made by relabelling a group or dropping its label.
+// hold no unlabeled duration, so those are made by relabeling a group or dropping its label.
 const { store, reader } = openFixtureStore();
 afterAll(() => {
   store.close();
@@ -15,7 +15,7 @@ const apple = 'sec:cik:0000320193' as EntityKey;
 const revenue = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' as ConceptId;
 const all = reader.groups(apple, revenue, 'USD');
 
-function labelled(periodClass: string, fiscalYear: number): PeriodGroup {
+function labeled(periodClass: string, fiscalYear: number): PeriodGroup {
   const group = all.find(
     (g) =>
       g.key.period.by === 'label' &&
@@ -28,16 +28,16 @@ function labelled(periodClass: string, fiscalYear: number): PeriodGroup {
   return group;
 }
 
-function relabelled(group: PeriodGroup, periodClass: 'FY' | 'Q4'): PeriodGroup {
+function relabeled(group: PeriodGroup, periodClass: 'FY' | 'Q4'): PeriodGroup {
   const { period } = group.key;
   if (period.by !== 'label') {
-    throw new Error('only a labelled group is relabelled');
+    throw new Error('only a labeled group is relabeled');
   }
   const label = { fiscalYear: period.label.fiscalYear, periodClass };
   return { ...group, key: { ...group.key, period: { by: 'label', label } } };
 }
 
-function unlabelled(group: PeriodGroup): PeriodGroup {
+function unlabeled(group: PeriodGroup): PeriodGroup {
   const [slot] = group.slots;
   if (slot === undefined || slot.start === null) {
     throw new Error('a duration group has a slot with a start');
@@ -59,24 +59,24 @@ const date = (text: string) => ({ kind: 'date', date: text as IsoDate }) as cons
 
 describe('the duration a date names', () => {
   it('is the fiscal year before any shorter class ending on the same day', () => {
-    const year = labelled('FY', 2023);
-    const fourth = relabelled(year, 'Q4');
+    const year = labeled('FY', 2023);
+    const fourth = relabeled(year, 'Q4');
     expect(groupFor(durations([fourth, year]), date('2023-09-30'))).toBe(year);
     expect(groupFor(durations([year, fourth]), date('2023-09-28'))).toBe(year);
     expect(groupFor(durations([fourth]), date('2023-09-28'))).toBe(fourth);
   });
 
-  it('is the shortest labelled class, then an unlabelled duration, whichever ends nearer', () => {
-    const q3 = labelled('Q3', 2023);
-    const nineMonths = labelled('9M', 2023);
-    const loose = unlabelled(q3);
+  it('is the shortest labeled class, then an unlabeled duration, whichever ends nearer', () => {
+    const q3 = labeled('Q3', 2023);
+    const nineMonths = labeled('9M', 2023);
+    const loose = unlabeled(q3);
     expect(groupFor(durations([loose, nineMonths, q3]), date('2023-07-01'))).toBe(q3);
     expect(groupFor(durations([loose, nineMonths]), date('2023-07-01'))).toBe(nineMonths);
     expect(groupFor(durations([loose]), date('2023-07-05'))).toBe(loose);
   });
 
   it('is none when no duration ends within 7 days', () => {
-    expect(groupFor(durations([labelled('FY', 2023)]), date('2023-10-08'))).toBeUndefined();
-    expect(groupFor(durations([labelled('FY', 2023)]), date('2023-10-07'))).toBeDefined();
+    expect(groupFor(durations([labeled('FY', 2023)]), date('2023-10-08'))).toBeUndefined();
+    expect(groupFor(durations([labeled('FY', 2023)]), date('2023-10-07'))).toBeDefined();
   });
 });

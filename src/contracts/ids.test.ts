@@ -69,7 +69,7 @@ describe('other identifiers', () => {
     expect(parseAccession('000032019323000106').ok).toBe(false);
   });
 
-  it('recognises exactly the eight period classes', () => {
+  it('recognizes exactly the eight period classes', () => {
     expect(PERIOD_CLASSES).toHaveLength(8);
     expect(PERIOD_CLASSES.every(isPeriodClass)).toBe(true);
     expect(isPeriodClass('I-FY')).toBe(false);

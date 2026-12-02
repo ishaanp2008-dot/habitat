@@ -18,7 +18,7 @@ import {
 import type { FactVintage } from './phrasing.ts';
 import type { DisagreementCell } from './task-set.ts';
 
-/** One company, metric and labelled fiscal period: the unit fact tasks are built from. */
+/** One company, metric and labeled fiscal period: the unit fact tasks are built from. */
 export interface FactCell {
   readonly entity: StoredEntity;
   readonly cik: number;

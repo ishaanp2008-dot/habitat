@@ -89,7 +89,7 @@ export interface DateRange {
 
 /**
  * The address of a period group: one company, concept and unit, and either a fiscal label (slots
- * whose dates differ by at most 7 days share it) or, for an unlabelled slot, its exact dates.
+ * whose dates differ by at most 7 days share it) or, for an unlabeled slot, its exact dates.
  */
 export interface PeriodKey {
   readonly entity: EntityKey;
@@ -102,7 +102,7 @@ export interface PeriodKey {
 
 /**
  * The slots one period key groups, ordered by `(end, start, id)`. `basis` and `check` are null for
- * an unlabelled group; `check` is `disagrees` if any slot disagrees, else `agrees` if any agrees.
+ * an unlabeled group; `check` is `disagrees` if any slot disagrees, else `agrees` if any agrees.
  */
 export interface PeriodGroup {
   readonly key: PeriodKey;
@@ -147,7 +147,7 @@ export interface HistoryPage {
   readonly nextCursor: string | null;
 }
 
-/** A labelled fiscal period of a company, with the dates of its earliest-ending slot. */
+/** A labeled fiscal period of a company, with the dates of its earliest-ending slot. */
 export interface FiscalPeriod {
   readonly label: FiscalLabel;
   readonly dates: DateRange;
@@ -283,7 +283,7 @@ export interface StoreReader {
   head(key: PeriodKey, known: Known): GroupHead | undefined;
   /** The group's history up to `known`. A cursor from another query fails with `E_BAD_CURSOR`. */
   history(key: PeriodKey, known: Known, page: PageRequest): Result<HistoryPage, HabitatError>;
-  /** The company's labelled periods, ordered by `(dates.end, periodClass order)`. */
+  /** The company's labeled periods, ordered by `(dates.end, periodClass order)`. */
   fiscalPeriods(entity: EntityKey): readonly FiscalPeriod[];
   /** Every version of one citation, ordered by `(validFrom, knownFrom, id)`. */
   passageVersions(entity: EntityKey, path: string): readonly StoredPassage[];

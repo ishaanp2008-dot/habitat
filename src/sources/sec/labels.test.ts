@@ -52,14 +52,14 @@ function labelOf(cik: string, concept: string, start: string | null, end: string
 }
 
 describe.each(companies)('fiscal labels on the %s fixture', (_name, cik) => {
-  const labelled = factsOf(cik).filter((f) => f.label !== undefined);
+  const labeled = factsOf(cik).filter((f) => f.label !== undefined);
 
   it('labels most slots', () => {
-    expect(labelled.length).toBeGreaterThan(factsOf(cik).length / 2);
+    expect(labeled.length).toBeGreaterThan(factsOf(cik).length / 2);
   });
 
   it('gives a quarter label only to a duration of 80 to 100 days', () => {
-    for (const { slot, label } of labelled) {
+    for (const { slot, label } of labeled) {
       if (label !== undefined && /^Q[1-4]$/.test(label.label.periodClass)) {
         expect(slot.start).not.toBeNull();
         const days = durationDays(slot.start ?? slot.end, slot.end);
@@ -71,7 +71,7 @@ describe.each(companies)('fiscal labels on the %s fixture', (_name, cik) => {
 
   it('keeps each (entity, concept, unit, label) group within 7 days in start and in end', () => {
     const groups = new Map<string, SlotDraft[]>();
-    for (const { slot, label } of labelled) {
+    for (const { slot, label } of labeled) {
       if (label !== undefined) {
         const key = periodKeyText(slot, label.label);
         groups.set(key, [...(groups.get(key) ?? []), slot]);
@@ -87,7 +87,7 @@ describe.each(companies)('fiscal labels on the %s fixture', (_name, cik) => {
 
   it('gives fiscal years that increase strictly with period end, one at a time', () => {
     const years = new Map<number, IsoDate>();
-    for (const { slot, label } of labelled) {
+    for (const { slot, label } of labeled) {
       if (label?.label.periodClass === 'FY') {
         const seen = years.get(label.label.fiscalYear);
         if (seen === undefined || slot.end < seen) {
@@ -104,12 +104,12 @@ describe.each(companies)('fiscal labels on the %s fixture', (_name, cik) => {
 
   it('starts every H1 and 9M within 7 days of the FY start of its year', () => {
     const yearStarts = new Map<number, IsoDate>();
-    for (const { slot, label } of labelled) {
+    for (const { slot, label } of labeled) {
       if (label?.label.periodClass === 'FY' && slot.start !== null) {
         yearStarts.set(label.label.fiscalYear, slot.start);
       }
     }
-    for (const { slot, label } of labelled) {
+    for (const { slot, label } of labeled) {
       const cls = label?.label.periodClass;
       const start = label === undefined ? undefined : yearStarts.get(label.label.fiscalYear);
       if ((cls === 'H1' || cls === '9M') && start !== undefined) {
@@ -119,7 +119,7 @@ describe.each(companies)('fiscal labels on the %s fixture', (_name, cik) => {
   });
 
   it('agrees with the fiscal year and period every focus 10-K and 10-Q states for itself', () => {
-    const checks = labelled.map((f) => f.label?.check);
+    const checks = labeled.map((f) => f.label?.check);
     expect(checks).not.toContain('disagrees');
     expect(checks.filter((c) => c === 'agrees').length).toBeGreaterThan(100);
   });

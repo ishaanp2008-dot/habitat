@@ -14,14 +14,14 @@ const slot = (start: string | null, end: string, unit = 'USD'): SlotDraft => ({
 const q2 = { fiscalYear: 2013, periodClass: 'Q2' } as const;
 
 describe('period keys', () => {
-  it('give two date variants of one labelled quarter the same key', () => {
+  it('give two date variants of one labeled quarter the same key', () => {
     const a = slot('2013-03-31', '2013-06-29');
     const b = slot('2013-04-01', '2013-06-29');
     expect(periodKeyOf(a, q2)).toEqual(periodKeyOf(b, q2));
     expect(periodKeyText(a, q2)).toBe(periodKeyText(b, q2));
   });
 
-  it('key an unlabelled slot by its exact dates, a group of one', () => {
+  it('key an unlabeled slot by its exact dates, a group of one', () => {
     const a = slot('2013-03-31', '2013-06-29');
     const b = slot('2013-04-01', '2013-06-29');
     expect(periodKeyOf(a, null).period).toEqual({

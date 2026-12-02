@@ -158,7 +158,7 @@ export async function measureRetrieval(argv: readonly string[], io: CliIo): Prom
       seed,
       sentencesPerSection: sentences.value,
       k: MAX_SEARCH_K,
-      labelledAnswer: 'the section the query was taken from',
+      labeledAnswer: 'the section the query was taken from',
       denseRow: methods.some((m) => m.method === 'dense') ? DENSE_ROW_NOTE : null,
     },
     results: { queries: queries.length, methods, denseMissing },

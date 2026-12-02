@@ -50,7 +50,7 @@ export const labels: EntityLabels = {
   })),
 };
 
-/** Both slots; labels may only name stored slots, so every labelled batch carries them. */
+/** Both slots; labels may only name stored slots, so every labeled batch carries them. */
 export const slotDrafts: Draft[] = slots.map((record) => ({ kind: 'slot', record }));
 
 /** The one concept of the domain, with a label the concept search can find. */
@@ -59,7 +59,7 @@ export const conceptDraft: Draft = {
   record: { key: concept(), label: 'Revenues', description: null, asOf: '2024-01-01' as IsoDate },
 };
 
-/** The period key of the labelled group both slots belong to. */
+/** The period key of the labeled group both slots belong to. */
 export const key: PeriodKey = {
   entity: company(),
   concept: concept(),

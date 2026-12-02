@@ -62,7 +62,7 @@ transcripts into --out. The habitat arm calls a real habitat mcp server on --sna
               submits not_found at once. Token counts are the pinned estimator's. It takes no
               --budget.
   --estimate  Prints the expected spend from the price table and the token counts of a dry run of
-              the same tasks (an estimate, labelled as one), then exits. Writes nothing. Without
+              the same tasks (an estimate, labeled as one), then exits. Writes nothing. Without
               the browse arm, or with --search-result-tokens, it also prints each arm's
               first-request reservation (below).
   Without either, a live run: it needs --budget and ANTHROPIC_API_KEY, prints the estimate, the

@@ -46,18 +46,18 @@ describe('fetchTransport', () => {
   });
 
   it('stops reading once the body passes the cap', async () => {
-    let cancelled = false;
+    let canceled = false;
     const body = new ReadableStream<Uint8Array>({
       pull(controller) {
         controller.enqueue(new Uint8Array(5));
       },
       cancel() {
-        cancelled = true;
+        canceled = true;
       },
     });
     const transport = fetchTransport(() => Promise.resolve(new Response(body)));
     expect(await transport(wire)).toEqual({ kind: 'too_large' });
-    expect(cancelled).toBe(true);
+    expect(canceled).toBe(true);
   });
 
   it('accepts a body of exactly the cap and an empty body', async () => {

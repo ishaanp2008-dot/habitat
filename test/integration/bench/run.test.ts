@@ -133,7 +133,7 @@ describe('habitat bench run --dry', () => {
     expect(again.out).toMatch(/36 planned, 36 already recorded, 0 recorded now/);
   }, 120_000);
 
-  it('prints an estimate labelled as one and writes nothing', async () => {
+  it('prints an estimate labeled as one and writes nothing', async () => {
     const out = join(scratch.path, 'estimate');
     const ran = await habitat([
       ...base(out),

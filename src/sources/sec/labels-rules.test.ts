@@ -98,7 +98,7 @@ describe('labelCompany rules', () => {
     expect(label?.check).toBe('disagrees');
   });
 
-  it('leaves a year-long duration that ends at no anniversary unlabelled', () => {
+  it('leaves a year-long duration that ends at no anniversary unlabeled', () => {
     const fy = input('2023-01-29', '2024-02-03', [k2023]);
     const odd = input('2023-05-01', '2024-04-30', [k2023]);
     expect(labelsById([fy, odd]).get(odd.id)).toBeUndefined();
@@ -144,7 +144,7 @@ describe('labelCompany rules', () => {
     expect(labelsById([fy, late]).get(late.id)).toBeUndefined();
   });
 
-  it('leaves a period of no class length, or far past the last fiscal year, unlabelled', () => {
+  it('leaves a period of no class length, or far past the last fiscal year, unlabeled', () => {
     const fy = input('2023-01-29', '2024-02-03', [k2023]);
     const fourMonths = input('2023-01-29', '2023-05-27', [k2023]);
     const farLater = input('2025-04-01', '2025-06-30', [k2023]);

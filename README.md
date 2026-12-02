@@ -1,14 +1,107 @@
 # Habitat
 
-Habitat is a versioned index of SEC financial facts and eCFR regulation text for AI agents: every
-answer is a few lines of text that name the source, the period or dates the answer is true of and
-the date it was published, read from a snapshot file whose id is a hash of the records it holds.
+**Habitat is the web, reinvented for agents.** It is a platform where AI agents are deployed, talked
+to and watched over. An agent built on Claude, ChatGPT or any other model is brought into Habitat
+and stays the same agent, but it now works from Habitat's two brains, which hold prepared and
+sourced knowledge, so that its answers cost less and are right more often.
+
+This repository is a public, working demonstration of the knowledge layer at the center of that
+platform, the core brain. It is a versioned index of SEC financial facts and eCFR regulation text
+for AI agents: every answer is a few lines of text that name the source, the period or dates the
+answer is true of and the date it was published, read from a snapshot file whose id is a hash of
+the records it holds.
 
 The facts are the numbers companies file with the US Securities and Exchange Commission (SEC), and
 the regulation text is the Electronic Code of Federal Regulations (eCFR). The same answers are
 served over an HTTP API and an MCP server (MCP, the Model Context Protocol, is how an agent calls
 tools). A benchmark harness in the repository runs one model on the same questions with the index,
 with web search and fetch, and with no tools.
+
+**About this repository.** It is a clean, public demonstration written in December 2026. The
+Habitat product itself is developed in a separate private repository that is not viewable by the
+public: that one is older, much larger and less tidy, because it is the working codebase and
+changes often. Nothing in this repository is copied from it.
+
+## About Habitat
+
+The web was built for people to read. An AI agent that works from it searches again for facts that
+rarely change, pays to read pages written for someone else, cannot show where an answer came from,
+and can repeat a mistake after a person has corrected it. Habitat is being built by two founders as
+the place agents work from instead: a platform that agents live in, not a tool that an agent calls.
+
+```mermaid
+flowchart LR
+  A["Agents built on Claude,<br/>ChatGPT or any other model"]
+  P["Habitat platform<br/>deploy, chat, watch over"]
+  CB["Core brain<br/>shared, sourced knowledge<br/>(demonstrated in this repository)"]
+  KB["Company brain<br/>a company's own knowledge"]
+  A --> P
+  P --> CB
+  P --> KB
+```
+
+### What the platform does
+
+- **Deploy.** An agent built on any model, from any vendor, is brought into Habitat. It keeps its
+  model, its instructions and its tools. MCP and HTTP are only the cable that carries its
+  questions.
+- **Chat.** People talk to the agent and instruct it inside the platform.
+- **Watch over.** Every task is recorded with what the agent was asked, the brief it read, the
+  sources behind it, the model, the cost, the time and whether it was right. A "mark wrong" button
+  stores the correction.
+- **The brains.** Two stores of knowledge feed every task, described next.
+
+### How the brains work
+
+Before each task the agent gets one short brief, not a page of search results. The brief splits the
+task into the questions it contains and answers each from stored facts, with no model call on the
+serving path. It comes with a coverage note: which questions were answered, which were not, and
+what was left out for space. A question with no stored answer is reported as nothing on file, so
+the agent knows to research it and does not guess.
+
+- **The core brain** holds shared knowledge about the outside world: public rules and filed facts.
+  Each fact carries a word-for-word quote, its source and the date it took effect. When an agent
+  researches a question the core brain could not answer, and its sourced answer passes a check
+  against the official source, the answer is filed as a provisional fact for a person to review.
+  A gap is closed once, for every agent.
+- **The company brain** holds one company's own knowledge, taken from its documents and from the
+  work its agents finish. Each fact keeps the quote and the document it came from. New facts start
+  as provisional, high-stakes facts wait for a person's sign-off, facts that contradict each other
+  are flagged, and a correction made with "mark wrong" is served first on the very next task. It
+  is private to the company, it holds back passages that read as law or carry personal data, and
+  it can be wiped.
+
+### Where it starts: insurance
+
+The first core-brain pack is insurance claims rules, and the first customers Habitat is built for
+are the companies that build AI agents for claims work. Claims work is where the idea matters most.
+The rule that applies depends on the state and the date, an insurer stays responsible for what its
+AI does, and a missed deadline or a missing notice is what regulators penalize. There, an agent
+that quotes the rule, cites it and says when nothing is on file is worth paying for.
+
+### Where it goes
+
+The platform is open to anyone who runs an agent: deploying, chatting, watching over and the
+company brain work on any company's own documents and need no industry pack. Each further
+core-brain pack opens another field where a wrong answer is costly, such as health-insurance rules
+or finance. As model calls get cheaper, the value moves to what an agent knows and to proof of what
+it did, and that is what Habitat sells.
+
+### Where it stands, and how this repository relates
+
+Habitat is in development and has not launched. Its insurance rules are test data that no lawyer
+has reviewed yet, so none of them appear here. The product is developed in a separate private
+repository that the public cannot view. That repository is older and much larger than this one,
+with several hundred commits, and it is a working codebase that changes often, not one tidied for
+readers.
+
+This repository demonstrates the core brain on two public sources where the facts can be shown:
+every answer carries its source and its dates, a question the index cannot answer gets a stated
+reason and not a guess, and the result is measured against web browsing. It was written in
+December 2026 as a standalone public demonstration. It is not the platform: deploying agents, the
+chat, the watch-over views and the company brain are part of the product. All of the code in this
+repository was written for it: it follows the same ideas as the product, and none of it is copied
+from the private repository.
 
 ## The result at a glance
 
@@ -271,7 +364,7 @@ Browse cost over Habitat cost: 2.79x (95% CI 1.41x to 5.25x) over 18 tasks.
    from the index.
 3. **Half the answerable tasks were answered without tools.** The closed arm answered 8 of the 16
    correctly in every trial.
-4. **Abstaining here is not calibration.** Both unanswerable tasks can be recognised from the
+4. **Abstaining here is not calibration.** Both unanswerable tasks can be recognized from the
    question text: one asks for a fiscal year that ends after the question's own cutoff date, and the
    other names a company with no CIK (the SEC's company number). Every arm answered `not_found` on
    both in every trial.
@@ -385,8 +478,8 @@ The limits that matter most when deciding how far to trust the project;
 7. Accept a `known` value sent inside its own quotation marks, or name the value received in the
    refusal. A run made after either change measures a different server from the committed run.
 
-## Licence
+## License
 
-The code is under the MIT licence ([LICENSE](LICENSE)). The data sources, the fixtures cut from
+The code is under the MIT license ([LICENSE](LICENSE)). The data sources, the fixtures cut from
 them, the committed benchmark run and the optional embedding model are described in
 [NOTICE](NOTICE).

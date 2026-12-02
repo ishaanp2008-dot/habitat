@@ -8,7 +8,7 @@ export const REDACTED = '[redacted]';
 const token = String.raw`(?=[A-Za-z0-9._~+/=-]*\d)[A-Za-z0-9._~+/=-]{20,}`;
 
 // Shapes a credential can take in text: an Anthropic key, any `sk-` style secret key, a token
-// after `Bearer` (capitalised, as in a header), and an `x-api-key` or `authorization` header whose
+// after `Bearer` (capitalized, as in a header), and an `x-api-key` or `authorization` header whose
 // value is itself an `sk-` key or a token. The run's own key is also removed by value.
 const credentialPatterns: readonly RegExp[] = [
   /sk-ant-[A-Za-z0-9_-]+/gi,

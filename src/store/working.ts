@@ -33,7 +33,7 @@ export interface WorkingStore extends StoreWriter {
    * A reader over the snapshot of commit `seq` (the latest when omitted): it sees exactly the
    * record rows with `seq <= n`, whatever was committed later. Fails with `E_SNAPSHOT_NOT_FOUND`
    * for a number that is not a commit; 0 is the empty snapshot. Slots are grouped by the label sets
-   * written at or before that commit, so a later relabelling does not change its reads. Concept
+   * written at or before that commit, so a later relabeling does not change its reads. Concept
    * search is the exception: the store indexes each concept key once, with its newest text.
    */
   reader(seq?: number): Result<StoreReader, HabitatError>;

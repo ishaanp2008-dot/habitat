@@ -11,7 +11,7 @@
     "seed": "retrieval-1",
     "sentencesPerSection": 3,
     "k": 50,
-    "labelledAnswer": "the section the query was taken from",
+    "labeledAnswer": "the section the query was taken from",
     "denseRow": null
   },
   "results": {

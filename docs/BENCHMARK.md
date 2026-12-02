@@ -92,7 +92,7 @@ error code but never sees the fetched content.
    host each error came from.
 5. The tool lists differ, so the prompt caches differ.
 6. Fact questions name the XBRL concept and say "as reported in the XBRL financial data" (section
-   5). That wording describes the index's source and favours the arm that reads it.
+   5). That wording describes the index's source and favors the arm that reads it.
 7. With dynamic filtering on, the browse arm can run code on the provider's side. The other arms
    cannot.
 
@@ -169,7 +169,7 @@ the question.
 **5.5 Unanswerable.** Two kinds (`unanswerableTasks`), for which the correct answer is `not_found`:
 a fiscal year five to eight years after the company's latest, whose projected end is after the
 snapshot's published date; and a company whose name is built from a fixed word list and shares no
-word with any entity in the snapshot. Both can be recognised from the question text alone. The
+word with any entity in the snapshot. Both can be recognized from the question text alone. The
 first asks for a fiscal year that ends after the cutoff date the question itself states. The second
 names a company without a CIK (the SEC's company number), which no answerable question does, and
 neither names an XBRL concept. A `not_found` on them shows that the model follows the instruction.

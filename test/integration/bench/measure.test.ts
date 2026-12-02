@@ -103,7 +103,7 @@ describe('habitat measure', () => {
     expect(all?.recallAt1).toBeLessThanOrEqual(all?.recallAt5 ?? 0);
     expect(all?.mrr).toBeGreaterThanOrEqual(all?.recallAt1 ?? 1);
     expect(results.denseMissing).toBe('no model directory is configured (HABITAT_MODEL_DIR)');
-    expect(out).toContain('Queries copied from the text favour lexical search');
+    expect(out).toContain('Queries copied from the text favor lexical search');
     // With no dense row there is nothing to qualify, in the table or in the record.
     expect(out).not.toContain('The dense row ranks sections');
     expect((record.settings as { denseRow: string | null }).denseRow).toBeNull();

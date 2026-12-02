@@ -45,7 +45,7 @@ export function parseRetryAfter(value: string | null, nowEpochMs: number): numbe
  * The wait before the next attempt after attempt number `attempt` (counting from 1) ended with
  * `status`, or null when the request must not be retried: the status is not retryable, the
  * attempts are used up, or the server asked for a wait longer than `maxDelayMs`. A server's wait
- * is honoured exactly; without one the wait doubles from `baseDelayMs`, capped at `maxDelayMs`.
+ * is honored exactly; without one the wait doubles from `baseDelayMs`, capped at `maxDelayMs`.
  */
 export function retryDelay(
   policy: RetryPolicy,

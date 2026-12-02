@@ -14,8 +14,8 @@ export const BAR_WIDTH = 480;
 const BAR_HEIGHT = 28;
 const ROW_PITCH = 68;
 
-// Colours from a palette checked for colour-blind separation of neighbouring fills (blue, orange,
-// violet) with a neutral grey for the remainder. The chart sits on its own light surface, so it
+// Colors from a palette checked for color-blind separation of neighboring fills (blue, orange,
+// violet) with a neutral gray for the remainder. The chart sits on its own light surface, so it
 // reads the same in a light or a dark page.
 const SURFACE = '#fcfcfb';
 const BORDER = '#e1e0d9';
@@ -32,7 +32,7 @@ interface SegmentStyle {
   /** How the description and a segment's tooltip name these trials after their count. */
   readonly phrase: string;
   readonly fill: string;
-  /** The colour of a count printed inside the fill. */
+  /** The color of a count printed inside the fill. */
   readonly ink: string;
 }
 
@@ -231,7 +231,7 @@ function bar(arm: ArmSummary, y: number): string[] {
   const origin = BAR_X * 100;
   segments.forEach((segment, i) => {
     const style = STYLES[segment.kind];
-    // A 2px gap of surface between neighbours separates the fills without drawing a border.
+    // A 2px gap of surface between neighbors separates the fills without drawing a border.
     const left = i > 0 && segment.width > 400 ? 100 : 0;
     const right = i < segments.length - 1 && segment.width > 400 ? 100 : 0;
     const x = origin + segment.start + left;
@@ -293,7 +293,7 @@ function refuse(message: string): Result<string, HabitatError> {
  * order habitat, browse, closed, over its trials on answerable tasks, with its count of correct
  * trials, its cost per trial and its median time. Every figure is read from `summary`, the object
  * the text report is rendered from, and formatted as the report formats it. The output depends on
- * nothing else, so the same summary always gives the same bytes. A dry run is labelled as one.
+ * nothing else, so the same summary always gives the same bytes. A dry run is labeled as one.
  * Fails with `E_BAD_INPUT` when there is no summary or no complete task to draw.
  */
 export function renderChart(summary: ReportSummary | null): Result<string, HabitatError> {

@@ -24,11 +24,11 @@ import { filingDrafts, secError, type CompanyFiles } from './filings.ts';
 import type { CompanyFacts } from './parse.ts';
 import { secDraftId, type SecDraft } from './record-id.ts';
 
-/** A company's records, with what labelling decided, for `ingest` to report. */
+/** A company's records, with what labeling decided, for `ingest` to report. */
 export interface NormalizedCompany {
   readonly unit: NormalizedUnit;
   readonly entity: EntityKey;
-  readonly labelling: LabelOutcome;
+  readonly labeling: LabelOutcome;
 }
 
 function maxString<T extends string>(values: Iterable<T>): T | null {
@@ -247,7 +247,7 @@ export function normalizeCompany(files: CompanyFiles): Result<NormalizedCompany,
     slot: entry.slot,
     filings: [...entry.filings.values()],
   }));
-  const labelling = labelCompany(inputs, {
+  const labeling = labelCompany(inputs, {
     unsupported: isUnsupportedFiler(files, filings.value.values()),
   });
   const ordered = [...drafts]
@@ -258,10 +258,10 @@ export function normalizeCompany(files: CompanyFiles): Result<NormalizedCompany,
     .map(([, draft]) => draft);
   return ok({
     entity: key.value,
-    labelling,
+    labeling,
     unit: {
       drafts: ordered,
-      labels: [{ entity: key.value, labels: labelling.labels }],
+      labels: [{ entity: key.value, labels: labeling.labels }],
       chunks: [],
     },
   });

@@ -245,7 +245,7 @@ describe('law: every snapshot reads the labels of its own commit', () => {
         const exported = (pick % steps.length) + 1;
         steps.forEach((_, i) => {
           const seq = i + 1;
-          // The reference: the same records in one commit, labelled by the last set given up to seq.
+          // The reference: the same records in one commit, labeled by the last set given up to seq.
           const given = steps.slice(0, seq).flatMap((x) => (x.labels === null ? [] : [x.labels]));
           const last = given.at(-1);
           const whole = memoryStore();

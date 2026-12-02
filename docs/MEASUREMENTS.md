@@ -11,7 +11,7 @@ records.
 the SEC companyfacts files of two companies (Apple and Tootsie Roll Industries; thirteen XBRL
 concepts each, with every row those concepts have) and of two eCFR parts (five sections of 12 CFR
 Part 1026 and 31 CFR Part 1010, in seven section versions). It is a test corpus: large enough to
-run the system end to end, and no guide to behaviour at the size of a real index.
+run the system end to end, and no guide to behavior at the size of a real index.
 
 **Machine.** Measured on AMD Ryzen 7 5800X 8-Core Processor (16 logical cores), Node v26.13.1, win32
 10.0.26300 x64; snapshot 76a5b1a36e68.

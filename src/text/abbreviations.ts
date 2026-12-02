@@ -1,6 +1,6 @@
 /**
- * Words that regulation text writes with a full stop that does not end a sentence, without the
- * stop. The sentence splitter never breaks after one of them when it stands as a whole word.
+ * Words that regulation text writes with a period that does not end a sentence, without the
+ * period. The sentence splitter never breaks after one of them when it stands as a whole word.
  * Entries are case-sensitive. Single capital letters (`U.S.`, `Pub. L.`) are handled by the
  * splitter itself and are not listed. Changing this list changes chunk boundaries, so it moves
  * with the chunker version.

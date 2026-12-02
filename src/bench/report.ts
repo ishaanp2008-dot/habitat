@@ -404,7 +404,7 @@ function costRatioLine(contrast: Contrast): string {
 /**
  * The results block as Markdown, in a fixed format: `NO_RECORDS_BLOCK` for no summary, and
  * otherwise a note on what was counted, one table row per arm, a note on the columns, and the
- * contrasts with Habitat when Habitat and browse both ran. A dry run is labelled as one, heads its
+ * contrasts with Habitat when Habitat and browse both ran. A dry run is labeled as one, heads its
  * cost column as an estimate and prints no contrast. Where every task has the same value, counts
  * replace the interval. Numbers are formatted by the helpers in format.ts.
  */

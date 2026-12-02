@@ -210,7 +210,7 @@ describe('normalizeCompany on small hand-written inputs', () => {
       ? result.value.unit.drafts.flatMap((d) => (d.kind === 'coverage' ? [d.record.kind] : []))
       : ['failed'];
     expect(kinds).toEqual([]);
-    expect(result.ok && result.value.labelling.labels).toEqual([]);
+    expect(result.ok && result.value.labeling.labels).toEqual([]);
   });
 
   it('stores an empty label or description as null, so both spellings give one concept', () => {

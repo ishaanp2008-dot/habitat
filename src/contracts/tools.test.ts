@@ -120,7 +120,7 @@ describe('input validation', () => {
     }
   });
 
-  it('rejects unknown keys, so a misspelt parameter is never silently ignored', () => {
+  it('rejects unknown keys, so a misspelled parameter is never silently ignored', () => {
     expect(issueCodes(statusInput.safeParse({ snapshots: 'abc' }))).toEqual(['unrecognized_keys']);
     expect(searchInput.safeParse({ query: 'x', maxTokens: 100 }).success).toBe(false);
   });

@@ -78,7 +78,7 @@ export interface HttpError extends HabitatError {
 
 /**
  * The only way Habitat reaches the network. Implementations keep a per-host request rate, send the
- * configured client identity, back off on 429 and 5xx honouring `Retry-After`, and cap the
+ * configured client identity, back off on 429 and 5xx honoring `Retry-After`, and cap the
  * decompressed body at 32 MB.
  */
 export interface HttpClient {

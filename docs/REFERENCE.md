@@ -188,7 +188,7 @@ and its effect on ranking has not been measured. To turn it on:
    ```
 
 2. Put the files of the Hugging Face model `Xenova/bge-small-en-v1.5` (an ONNX conversion of
-   `BAAI/bge-small-en-v1.5`; [NOTICE](../NOTICE) has its licence) in a folder of that name under a
+   `BAAI/bge-small-en-v1.5`; [NOTICE](../NOTICE) has its license) in a folder of that name under a
    directory of your choice, here `.data/models`. These four files must be there, the
    full-precision `onnx/model.onnx` among them. Nothing is downloaded at run time.
 

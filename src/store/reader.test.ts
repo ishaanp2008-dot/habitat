@@ -164,7 +164,7 @@ function factStore(): StoreReader {
 }
 
 describe('period groups', () => {
-  it('group labelled slots by label and leave an unlabelled slot alone, by its dates', () => {
+  it('group labeled slots by label and leave an unlabeled slot alone, by its dates', () => {
     const reader = factStore();
     const groups = reader.groups(company(), concept());
     expect(groups.map((g) => [g.key.period, g.slots.length, g.basis, g.check])).toEqual([

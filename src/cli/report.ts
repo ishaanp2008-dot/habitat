@@ -54,7 +54,7 @@ export const REPORT_HELP = `The default block is short: one row per arm with acc
 outcomes on answerable tasks as counts (correct, wrong, abstained, no submission, limit
 or error), abstentions on unanswerable tasks, cost, tokens and time; then Habitat minus
 browse and Habitat minus closed accuracy, and browse cost over Habitat cost. Only tasks
-with every arm and trial recorded are counted, and a dry run is labelled as one.
+with every arm and trial recorded are counted, and a dry run is labeled as one.
 
 --detail adds outcomes by kind and by task, a control for answers known from memory,
 citations of SEC accessions, tool calls, tool errors and fetched hosts read from the

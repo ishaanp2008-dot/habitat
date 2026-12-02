@@ -48,7 +48,7 @@ describe('retryDelay', () => {
     expect(retryDelay(policy, policy.maxAttempts, 503, undefined)).toBeNull();
   });
 
-  it('honours the server wait exactly, even when it is shorter than the backoff', () => {
+  it('honors the server wait exactly, even when it is shorter than the backoff', () => {
     expect(retryDelay(policy, 3, 429, 250)).toBe(250);
     expect(retryDelay(policy, 1, 429, 9000)).toBe(9000);
   });

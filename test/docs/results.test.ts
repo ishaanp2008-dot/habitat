@@ -746,9 +746,9 @@ describe('the task set as the documents describe it', () => {
     for (const task of unanswerable) {
       expect(task.question).not.toContain('XBRL concept');
     }
-    expect(oneLine(readmeResults)).toContain('can be recognised from the question text');
+    expect(oneLine(readmeResults)).toContain('can be recognized from the question text');
     expect(oneLine(section(benchmark, '5. Tasks'))).toContain(
-      'Both can be recognised from the question text alone.',
+      'Both can be recognized from the question text alone.',
     );
   });
 });

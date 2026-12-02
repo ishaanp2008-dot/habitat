@@ -108,7 +108,7 @@ their token cost. A golden test pins the `tools/list` bytes so that change is se
 not found), a value, an optional unit and citations. Scoring reads that call and nothing else.
 
 **Why.** A script gives the same score on every re-run at no cost. A model judge adds cost and
-variance, and can favour one arm's prose style.
+variance, and can favor one arm's prose style.
 
 **Rejected.** A model grading free-text answers.
 
@@ -154,13 +154,13 @@ fiscal one.
 
 **Cost.** A company with no 10-K to anchor its calendar, or whose fiscal year names do not rise by
 one (a changed year end), gets no labels, and its periods can then be asked for only by date. A
-company whose 10-Ks carry no `fy` gets no labels. Periods after the latest 10-K are labelled by
+company whose 10-Ks carry no `fy` gets no labels. Periods after the latest 10-K are labeled by
 extrapolation and marked `extrapolated`.
 
 ## 2026-12-01: Dates a few days apart are one period
 
 **Decision.** A slot keeps the source's dates exactly. Slots of one company, concept and unit that
-carry the same fiscal label form a period group, and reads address the group. Labelling never puts
+carry the same fiscal label form a period group, and reads address the group. Labeling never puts
 slots more than 7 days apart in one group (`DATE_TOLERANCE_DAYS`).
 
 **Why.** Filers tag one period with slightly different dates in different filings: Tootsie Roll's

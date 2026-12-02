@@ -143,7 +143,7 @@ describe('buildSnapshot', () => {
     const s = twoCommits();
     const fy23 = { fiscalYear: 2023, periodClass: 'FY' as const };
     const fy24 = { fiscalYear: 2024, periodClass: 'FY' as const };
-    const relabelled = [
+    const relabeled = [
       {
         entity: company(),
         labels: [
@@ -157,7 +157,7 @@ describe('buildSnapshot', () => {
       },
     ];
     const third = fact(fy, '130', filing(3, '2024-08-01'));
-    expect(unwrap(s.commit(batch(third, { labels: relabelled }))).seq).toBe(3);
+    expect(unwrap(s.commit(batch(third, { labels: relabeled }))).seq).toBe(3);
     const key: PeriodKey = { ...fyKey, period: { by: 'label', label: fy24 } };
     for (const seq of [1, 2]) {
       const work = unwrap(s.reader(seq));

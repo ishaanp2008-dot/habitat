@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { sha256 } from '../../core/hash.ts';
 
 // Builds small search corpora on the real schema for tests. Every text written here is synthetic
-// and is labelled as such where it is used.
+// and is labeled as such where it is used.
 
 const ddl = readFileSync(new URL('../../store/schema.sql', import.meta.url), 'utf8');
 

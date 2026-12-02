@@ -62,7 +62,7 @@ const labels = [
   },
 ];
 
-// One commit with a labelled slot, a cut passage, a tombstone, and two concept keys, one of them
+// One commit with a labeled slot, a cut passage, a tombstone, and two concept keys, one of them
 // in two versions.
 function built(): { readonly id: string; readonly path: string } {
   const s = memoryStore();

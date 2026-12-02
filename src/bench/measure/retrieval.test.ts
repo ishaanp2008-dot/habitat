@@ -18,7 +18,7 @@ const queries: RetrievalQuery[] = [
   { source: 'sentence', text: 'd', citation: 'S4' },
 ];
 
-// A ranker that puts the labelled section at a fixed place, or leaves it out.
+// A ranker that puts the labeled section at a fixed place, or leaves it out.
 const places: Record<string, number> = { a: 1, b: 2, c: 6, d: 0 };
 const ranker = (query: string) => {
   const place = places[query] ?? 0;
@@ -41,7 +41,7 @@ function hit(ref: string, kind: SearchHit['kind'], denseRank: number | null): Se
 }
 
 describe('retrieval scoring', () => {
-  it('computes recall@1, recall@5 and MRR over the labelled sections', async () => {
+  it('computes recall@1, recall@5 and MRR over the labeled sections', async () => {
     const scored = await scoreRanker(queries, ranker);
     expect(scored).toEqual(
       ok({
@@ -76,10 +76,10 @@ describe('retrieval scoring', () => {
     expect(denseOrder(hits)).toEqual(['S1', 'S2']);
   });
 
-  it('says why dense and fused are missing, and that sampled queries favour lexical search', () => {
+  it('says why dense and fused are missing, and that sampled queries favor lexical search', () => {
     const text = renderRetrieval([], 'no model');
     expect(text).toContain('Dense and fused were not measured: no model.');
-    expect(text).toContain('favour lexical search');
+    expect(text).toContain('favor lexical search');
     expect(text).not.toContain(DENSE_ROW_NOTE);
   });
 

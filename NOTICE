@@ -1,7 +1,7 @@
 Habitat
 Copyright (c) 2026 Ishaan Patel
 
-The code in this repository is under the MIT licence (see LICENSE). This file
+The code in this repository is under the MIT license (see LICENSE). This file
 describes what is not code: the data sources Habitat reads, the fixture files
 cut from them that are committed here, the benchmark run committed here, and
 the optional embedding model.
@@ -99,7 +99,7 @@ needs none: search is lexical unless a model is configured.
 
 When HABITAT_MODEL_DIR is set, Habitat loads the model in
 <dir>/Xenova/bge-small-en-v1.5, an ONNX conversion of BAAI/bge-small-en-v1.5.
-Its authors publish that model under the MIT licence; check the model card of
+Its authors publish that model under the MIT license; check the model card of
 the copy you download. The model runs through the @huggingface/transformers
 package (Apache-2.0), which is not a dependency of Habitat and is installed
 separately by whoever wants dense search.
@@ -108,4 +108,4 @@ separately by whoever wants dense search.
 5. Third-party packages
 
 The npm packages named in package.json are not redistributed here. Each is
-installed from the registry under its own licence.
+installed from the registry under its own license.

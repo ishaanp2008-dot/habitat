@@ -111,7 +111,7 @@ function distance(group: PeriodGroup, date: IsoDate): number {
 }
 
 // Which duration a date names when several end near it: the fiscal year, then the shortest
-// labelled class, then an unlabelled duration.
+// labeled class, then an unlabeled duration.
 const dateClassOrder: Readonly<Record<DurationClass, number>> = {
   FY: 0,
   Q1: 1,
@@ -121,7 +121,7 @@ const dateClassOrder: Readonly<Record<DurationClass, number>> = {
   H1: 2,
   '9M': 3,
 };
-const UNLABELLED_PREFERENCE = 4;
+const UNLABELED_PREFERENCE = 4;
 
 function datePreference(kind: ConceptKind, group: PeriodGroup): number {
   const { period } = group.key;
@@ -130,14 +130,14 @@ function datePreference(kind: ConceptKind, group: PeriodGroup): number {
   }
   return period.by === 'label' && period.label.periodClass !== 'instant'
     ? dateClassOrder[period.label.periodClass]
-    : UNLABELLED_PREFERENCE;
+    : UNLABELED_PREFERENCE;
 }
 
 /**
  * The group of a concept that a period names, in the first unit (in unit order) that has one. A
  * label matches exactly. A date matches a group with a slot ending within 7 days of it: for an
  * instant concept the nearest balance; for a duration concept the fiscal year, else the shortest
- * labelled class (a quarter, then H1, then 9M), else an unlabelled duration, the nearest end
+ * labeled class (a quarter, then H1, then 9M), else an unlabeled duration, the nearest end
  * deciding within a class. The earlier group wins a tie.
  */
 export function groupFor(groups: ConceptGroups, period: ConcretePeriod): PeriodGroup | undefined {
@@ -316,7 +316,7 @@ export function holdsPeriod(groups: ConceptGroups, period: ConcretePeriod): bool
 
 /**
  * The latest period of a concept with a head at `known`: the latest fiscal year of a duration
- * concept, or the latest balance of an instant concept, labelled or not. Returns it with its end.
+ * concept, or the latest balance of an instant concept, labeled or not. Returns it with its end.
  */
 export function latestPeriod(
   reader: StoreReader,

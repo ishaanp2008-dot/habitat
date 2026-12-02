@@ -66,7 +66,7 @@ function count(value: number): string {
 }
 
 /**
- * The estimate as Markdown, labelled as an estimate with what it leaves out, and the spending cap
+ * The estimate as Markdown, labeled as an estimate with what it leaves out, and the spending cap
  * when one is set.
  */
 export function renderEstimate(estimate: RunEstimate, capMicroUsd: number | null): string {

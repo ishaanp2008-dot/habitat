@@ -22,7 +22,7 @@ const slotColumns = `s.id, s.entity, s.concept, s.unit, s.start_date, s.end_date
   l.fiscal_year AS l_year, l.class AS l_class, l.quarter AS l_quarter, l.basis AS l_basis,
   l.label_check AS l_check`;
 
-interface LabelledSlot {
+interface LabeledSlot {
   readonly slot: StoredSlot;
   readonly label: FiscalLabel | null;
   readonly basis: LabelBasis | null;
@@ -44,7 +44,7 @@ function labelFromRow(row: Row): FiscalLabel | null {
   return { fiscalYear: year, periodClass };
 }
 
-function labelledSlot(row: Row): LabelledSlot {
+function labeledSlot(row: Row): LabeledSlot {
   const label = labelFromRow(row);
   return {
     slot: slotFromRow(row),
@@ -54,7 +54,7 @@ function labelledSlot(row: Row): LabelledSlot {
   };
 }
 
-function groupId(item: LabelledSlot): string {
+function groupId(item: LabeledSlot): string {
   const { slot, label } = item;
   const period =
     label === null
@@ -66,9 +66,9 @@ function groupId(item: LabelledSlot): string {
 // Rows arrive ordered by (unit, end, start, id), so the first slot of each group is its
 // earliest-ending one and first-seen order is the documented group order.
 function buildGroups(rows: readonly Row[]): PeriodGroup[] {
-  const members = new Map<string, LabelledSlot[]>();
+  const members = new Map<string, LabeledSlot[]>();
   for (const row of rows) {
-    const item = labelledSlot(row);
+    const item = labeledSlot(row);
     const id = groupId(item);
     const list = members.get(id);
     if (list === undefined) {
@@ -78,7 +78,7 @@ function buildGroups(rows: readonly Row[]): PeriodGroup[] {
     }
   }
   return [...members.values()].map((items) => {
-    const [first, ...rest] = items as [LabelledSlot, ...LabelledSlot[]];
+    const [first, ...rest] = items as [LabeledSlot, ...LabeledSlot[]];
     const { slot, label } = first;
     const head = { entity: slot.entity, concept: slot.concept, unit: slot.unit };
     const slots = items.map((item) => item.slot);
@@ -163,7 +163,7 @@ export function readGroup(ctx: ReadContext, key: PeriodKey): PeriodGroup | undef
 const classOrder = (label: FiscalLabel): number => PERIOD_CLASSES.indexOf(label.periodClass);
 
 /**
- * The labelled periods of a company over all its concepts, each with the dates of its
+ * The labeled periods of a company over all its concepts, each with the dates of its
  * earliest-ending slot, ordered by `(dates.end, periodClass order)`, then fiscal year and quarter.
  */
 export function readFiscalPeriods(ctx: ReadContext, entity: EntityKey): FiscalPeriod[] {
@@ -176,7 +176,7 @@ export function readFiscalPeriods(ctx: ReadContext, entity: EntityKey): FiscalPe
   );
   const periods = new Map<string, FiscalPeriod>();
   for (const row of rows) {
-    const item = labelledSlot(row);
+    const item = labeledSlot(row);
     if (item.label === null) {
       continue;
     }

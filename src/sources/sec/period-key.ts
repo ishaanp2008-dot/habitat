@@ -4,7 +4,7 @@ import type { PeriodKey } from '../../contracts/store.ts';
 
 /**
  * The period key of a slot: by its label when it has one, so that date variants of one period
- * (within 7 days, which labelling guarantees) share a key; otherwise by its exact dates, a group
+ * (within 7 days, which labeling guarantees) share a key; otherwise by its exact dates, a group
  * of one.
  */
 export function periodKeyOf(slot: SlotDraft, label: FiscalLabel | null): PeriodKey {

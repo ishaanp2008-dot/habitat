@@ -27,7 +27,7 @@ export interface LabelInput {
 
 /** The labels of one company, with what the rules decided on the way. */
 export interface LabelOutcome {
-  /** One label per labelled slot, ordered by slot id. Unlabelled slots are absent. */
+  /** One label per labeled slot, ordered by slot id. Unlabeled slots are absent. */
   readonly labels: readonly SlotLabel[];
   /** `fy - year(period end)` agreed by the company's focus 10-Ks; null when it has none. */
   readonly offset: number | null;
@@ -87,14 +87,14 @@ const instantQuarter: Record<DurationClass, FiscalQuarter> = {
   FY: 4,
 };
 
-interface Labelled {
+interface Labeled {
   readonly input: LabelInput;
   readonly label: FiscalLabel;
   readonly basis: LabelBasis;
   readonly check: LabelCheck;
 }
 
-function groupKey(item: Labelled): string {
+function groupKey(item: Labeled): string {
   const { slot } = item.input;
   const { label } = item;
   const quarter = label.periodClass === 'instant' ? String(label.quarter) : '';
@@ -102,13 +102,13 @@ function groupKey(item: Labelled): string {
 }
 
 // A group whose members are more than 7 days apart in start or end loses its label entirely.
-function withholdSpread(items: readonly Labelled[]): { kept: Labelled[]; withheld: number } {
-  const groups = new Map<string, Labelled[]>();
+function withholdSpread(items: readonly Labeled[]): { kept: Labeled[]; withheld: number } {
+  const groups = new Map<string, Labeled[]>();
   for (const item of items) {
     const key = groupKey(item);
     groups.set(key, [...(groups.get(key) ?? []), item]);
   }
-  const kept: Labelled[] = [];
+  const kept: Labeled[] = [];
   let withheld = 0;
   for (const members of groups.values()) {
     const ends = members.map((m) => toDayNumber(m.input.slot.end));
@@ -127,10 +127,7 @@ function withholdSpread(items: readonly Labelled[]): { kept: Labelled[]; withhel
   return { kept, withheld };
 }
 
-function labelInstants(
-  instants: readonly LabelInput[],
-  durations: readonly Labelled[],
-): Labelled[] {
+function labelInstants(instants: readonly LabelInput[], durations: readonly Labeled[]): Labeled[] {
   const anchors = new Map<
     number,
     { fiscalYear: number; quarter: FiscalQuarter; basis: LabelBasis }[]
@@ -145,7 +142,7 @@ function labelInstants(
       ]);
     }
   }
-  const out: Labelled[] = [];
+  const out: Labeled[] = [];
   for (const input of instants) {
     const day = toDayNumber(input.slot.end);
     for (let distance = 0; distance <= DATE_TOLERANCE_DAYS; distance += 1) {
@@ -174,10 +171,10 @@ function labelInstants(
  * filings; (2) the company's fiscal-year offset (`fy - year(end)` by majority over its focus
  * 10-Ks); (3) fiscal years at anniversaries of focus 10-K period ends, named `year(end) + offset`;
  * (4) sub-year periods placed in the fiscal year whose span holds their end; (5) a filing's own
- * `fy` and `fp` only set `check`. Instants are labelled by a labelled duration ending within 7
+ * `fy` and `fp` only set `check`. Instants are labeled by a labeled duration ending within 7
  * days. A quarter label goes only to an 80 to 100 day duration; `H1` and `9M` only to periods
  * starting within 7 days of their fiscal year start. Labels within one `(concept, unit, label)`
- * never spread more than 7 days in start or end: such a group is left unlabelled. Each fiscal
+ * never spread more than 7 days in start or end: such a group is left unlabeled. Each fiscal
  * year's calendar dates are the `(start, end)` asserted by the most filings under its name. A
  * company with no focus 10-K, one flagged `unsupported`, or one whose fiscal calendar conflicts
  * (a name covering years whose ends are more than 7 days apart, or names that do not rise by
@@ -214,7 +211,7 @@ export function labelCompany(
   if (calendarConflicts(years, table)) {
     return { labels: [], offset: found.offset, withheldGroups: 0, calendarConflict: true };
   }
-  const labelled: Labelled[] = years.map(({ fiscalYear, d }) => ({
+  const labeled: Labeled[] = years.map(({ fiscalYear, d }) => ({
     input: d.input,
     label: { fiscalYear, periodClass: 'FY' },
     basis: 'anchored',
@@ -225,7 +222,7 @@ export function labelCompany(
     const cls = placed === null ? null : subYearClass(d, placed.year);
     if (placed !== null && cls !== null) {
       const fiscalYear = placed.year.fiscalYear;
-      labelled.push({
+      labeled.push({
         input: d.input,
         label: { fiscalYear, periodClass: cls },
         basis: placed.basis,
@@ -233,7 +230,7 @@ export function labelCompany(
       });
     }
   }
-  const durationsKept = withholdSpread(labelled);
+  const durationsKept = withholdSpread(labeled);
   const instantsKept = withholdSpread(labelInstants(instants, durationsKept.kept));
   const labels = [...durationsKept.kept, ...instantsKept.kept]
     .map(({ input, label, basis, check }) => ({ slot: input.id, label, basis, check }))
