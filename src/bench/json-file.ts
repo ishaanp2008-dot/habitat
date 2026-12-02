@@ -107,7 +107,11 @@ export function writeFileAtomic(path: string, text: string): Result<null, Habita
     renameSync(partial, path);
     return ok(null);
   } catch (error) {
-    rmSync(partial, { force: true });
+    try {
+      rmSync(partial, { force: true });
+    } catch {
+      // The path cannot be reached at all (a parent that is a file), so nothing was written.
+    }
     return err({
       code: ErrorCode.E_BAD_INPUT,
       message: `E_BAD_INPUT: cannot write ${path} (${fileErrorReason(error)}); pass --out a file path in a folder you can write.`,
