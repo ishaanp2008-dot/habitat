@@ -215,7 +215,8 @@ describe('answers the documents quote', () => {
     }
   });
 
-  it('README: the figure of the two clocks, filing by filing and read by read', () => {
+  it('README: the figure of the two clocks, filing by filing, and the table of reads', () => {
+    const reads = oneLine(readme);
     const figure =
       fences(readme).find((fence) => fence.lang === 'mermaid' && fence.text.includes('Known time'))
         ?.text ?? '';
@@ -249,25 +250,27 @@ describe('answers the documents quote', () => {
     const before = facts({ ...payable, known: dayBefore });
     expect(before.facts).toHaveLength(0);
     expect(secondLine(renderCompact(before))).toContain('| after_coverage (coverage) |');
-    expect(figure).toContain(`read with known ${dayBefore}`);
-    expect(figure).toContain('"not found: after_coverage"');
+    // In the README's table a value is in code marks.
+    const code = (value: string | undefined): string => '`' + (value ?? '') + '`';
+    expect(reads).toContain(
+      `| read with known ${dayBefore} | nothing published yet | not found: ${code('after_coverage')} |`,
+    );
 
     const midway = '2018-06-30';
     const seen = filings.filter((row) => row.source.filed <= midway);
     const then = facts({ ...payable, known: midway }).facts[0];
     expect(seen).toHaveLength(3);
-    expect(figure).toContain(`read with known ${midway}`);
-    expect(figure).toContain(`sees the filings up to ${seen.at(-1)?.source.filed ?? ''}`);
-    expect(figure).toContain(
-      `"${then?.value ?? ''}<br/>from the ${then?.source.form ?? ''} filed ` +
-        `${then?.source.filed ?? ''}"`,
+    expect(reads).toContain(
+      `| read with known ${midway} | sees the filings up to ${seen.at(-1)?.source.filed ?? ''} | ` +
+        `${code(then?.value)} from the ${then?.source.form ?? ''} filed ${then?.source.filed ?? ''} |`,
     );
 
     const now = facts(payable).facts[0];
     expect(now?.source.filed).toBe(filings.at(-1)?.source.filed);
-    expect(figure).toContain(
-      `"${now?.value ?? ''}, ${String(now?.changes.changed ?? 0)} changed<br/>from the ` +
-        `${now?.source.form ?? ''} filed ${now?.source.filed ?? ''}"`,
+    expect(reads).toContain(
+      `| read with known latest | sees all five filings | ${code(now?.value)}, ` +
+        `${String(now?.changes.changed ?? 0)} changed, from the ${now?.source.form ?? ''} filed ` +
+        `${now?.source.filed ?? ''} |`,
     );
     expect(then?.value).not.toBe(now?.value);
   });

@@ -298,10 +298,15 @@ flowchart LR
     F1 --> F2 --> F3 --> F4
   end
   V --> F1
-  Q1(["read with known 2017-11-02"]) -. "nothing published yet" .-> A1["not found: after_coverage"]
-  Q2(["read with known 2018-06-30"]) -. "sees the filings up to 2018-05-02" .-> A2["49049000000<br/>from the 10-K filed 2017-11-03"]
-  Q3(["read with known latest"]) -. "sees all five filings" .-> A3["44242000000, 1 changed<br/>from the 10-K filed 2018-11-05"]
 ```
+
+A read names a knowledge date and is answered from the filings published by then:
+
+| Read                       | What it sees                      | Answer                                                   |
+| -------------------------- | --------------------------------- | -------------------------------------------------------- |
+| read with known 2017-11-02 | nothing published yet             | not found: `after_coverage`                              |
+| read with known 2018-06-30 | sees the filings up to 2018-05-02 | `49049000000` from the 10-K filed 2017-11-03             |
+| read with known latest     | sees all five filings             | `44242000000`, 1 changed, from the 10-K filed 2018-11-05 |
 
 The same period reads `49049000000` as known on 2018-06-30 and `44242000000` today, each with its
 own filing, and the day before the first filing it reads as not yet covered, not as absent. The
