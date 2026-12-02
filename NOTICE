@@ -1,7 +1,92 @@
 Habitat
 Copyright (c) 2026 Ishaan Patel
 
-This file lists the third-party data sources and model weights that Habitat
-uses or ships, with their terms and licences.
+The code in this repository is under the MIT licence (see LICENSE). This file
+describes what is not code: the data sources Habitat reads, the fixture files
+cut from them that are committed here, and the optional embedding model.
 
-The repository currently contains no third-party data and no model weights.
+
+1. Data sources
+
+SEC EDGAR (https://www.sec.gov, https://data.sec.gov)
+
+  Habitat reads two JSON files per company from the SEC's public data APIs:
+  api/xbrl/companyfacts/CIK##########.json and submissions/CIK##########.json.
+  They are works of the United States government and are not subject to
+  copyright in the United States (17 U.S.C. 105). The financial values in them
+  were reported by the filing companies in their own filings.
+
+  The SEC asks automated clients to identify themselves with a contact address
+  in the User-Agent header and to stay under its request-rate limit. Habitat
+  refuses to contact an SEC host until HABITAT_USER_AGENT is set, and limits
+  itself to 5 requests a second across sec.gov.
+
+  Habitat is not affiliated with or endorsed by the SEC. A value served by
+  Habitat is a copy of what a filer tagged, including any error the filer made.
+
+Electronic Code of Federal Regulations (https://www.ecfr.gov)
+
+  Habitat reads titles.json, the version list of each chosen part and the XML of
+  each section version from the eCFR's versioner API. The eCFR is published by
+  the Office of the Federal Register and the Government Publishing Office. Its
+  text is a work of the United States government and is not subject to
+  copyright in the United States. Habitat limits itself to 1 request a second
+  to ecfr.gov.
+
+  The eCFR is an editorial compilation and is not an official legal edition of
+  the Code of Federal Regulations. Nothing Habitat serves is legal advice.
+
+
+2. Fixtures committed in this repository
+
+test/fixtures/sec
+
+  Cuts of three files downloaded from data.sec.gov on 2026-12-01: the
+  companyfacts files of Apple Inc. (CIK 320193) and Tootsie Roll Industries
+  (CIK 98677), each reduced to thirteen concepts with every row those concepts
+  have, and the submissions file of Apple Inc. reduced to the fields the
+  normalizer reads. test/fixtures/sec/cut.ts makes the cut. MANIFEST.json
+  records, for each file, the URL, the download date and the SHA-256 of both
+  the downloaded file and the cut.
+
+test/fixtures/ecfr
+
+  Files downloaded from www.ecfr.gov on 2026-12-01: titles.json, the version
+  lists of 12 CFR Part 1026 and 31 CFR Part 1010 reduced to the rows of a few
+  sections, and the XML of those sections on the dates listed in MANIFEST.json,
+  whole or cut down to one section. scripts/cut-ecfr-fixtures.ts makes the cut
+  and says which amendments of 12 CFR 1026.43 the fixtures leave out.
+
+test/fixtures/bench/gold/companyfacts-synthetic.json
+
+  Not source data. Its values were written for the tests of the benchmark's
+  gold reader, and it names no real filer.
+
+The demo snapshot and bench/tasks/dev.json are derived from these fixtures.
+
+The downloaded files are not committed. To re-check a cut, download the URLs
+listed in each MANIFEST.json and compare their SHA-256 with sourceSha256. Save
+the SEC files in .data/samples/sec as companyfacts-CIK##########.json and
+submissions-CIK##########.json, and the eCFR files in .data/samples/ecfr under
+the name in each entry's "source" field, with the response headers beside each
+as <name>.headers. The tests in test/fixtures then no longer skip, and fail
+unless the cuts they make equal the committed fixtures.
+
+
+3. The optional embedding model
+
+Habitat ships no model weights, in this repository or in its Docker image, and
+needs none: search is lexical unless a model is configured.
+
+When HABITAT_MODEL_DIR is set, Habitat loads the model in
+<dir>/Xenova/bge-small-en-v1.5, an ONNX conversion of BAAI/bge-small-en-v1.5.
+Its authors publish that model under the MIT licence; check the model card of
+the copy you download. The model runs through the @huggingface/transformers
+package (Apache-2.0), which is not a dependency of Habitat and is installed
+separately by whoever wants dense search.
+
+
+4. Third-party packages
+
+The npm packages named in package.json are not redistributed here. Each is
+installed from the registry under its own licence.

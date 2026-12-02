@@ -1,7 +1,10 @@
 # Design decisions
 
-Each entry records one decision: what we chose, why, what we rejected and what it costs. Entries
-are added, not rewritten; reversing a decision takes a new entry.
+Each entry records one decision: what was chosen, why, what was rejected and what it costs. Entries
+are added, not rewritten, except to correct a description the code does not bear out or to remove a
+figure or a claim that no command in this repository reproduces; reversing a decision takes a new
+entry, and the entry it replaces gets a line that points to it. A number appears here only when a
+command in this repository produces it, and the entry names the command.
 
 ## 2026-12-01: TypeScript runs directly on Node, with no build step
 
@@ -22,10 +25,10 @@ are added, not rewritten; reversing a decision takes a new entry.
 **Decision.** Stores use `DatabaseSync` from `node:sqlite`, through the API common to Node 24 and 26.
 
 **Why.** Both versions bundle SQLite 3.54.1 with FTS5, JSON and WAL, and load it without a flag or
-warning. Measured: 200,000 rows inserted in about 1.9 s, an indexed point lookup in 11 µs median,
-an FTS5 BM25 query under 1 ms median and about 4 ms p95.
+warning, so the index needs nothing compiled at install time. What the choice costs per request on
+the demo snapshot is in the README's Measured section (`habitat measure latency`).
 
-**Rejected.** better-sqlite3 (a native build, 27.8 MB unpacked); sqlite-vec.
+**Rejected.** better-sqlite3 (a native build); sqlite-vec.
 
 **Cost.** A synchronous API only. A JS number binds as REAL, so integers bind as BigInt and decimals
 and dates as strings. A WAL file opened read-only creates sidecar files, so exported snapshots are
@@ -34,20 +37,23 @@ finalized with `journal_mode=delete` and `vacuum`.
 ## 2026-12-01: Two clocks per fact, and check time outside every hash
 
 **Decision.** Every record carries valid time (when it is true of the world) and known time (when
-the source published it). The time we last confirmed a source is unchanged is kept apart and never
+the source published it). The time a source was last confirmed unchanged is kept apart and never
 hashed.
 
-**Why.** Point-in-time reads need known time. In the SEC companyfacts files for Apple and Tootsie
-Roll, as downloaded on 1 Dec 2026, the same concept and period appears in more than one filing for
-57% and 80% of periods, and the values conflict for 3.4% and 4.2%. Check time changes on every
-run; hashing it would change snapshot ids with no change in content.
+**Why.** Point-in-time reads need known time. In the demo snapshot more than half of all assertions
+repeat a period that an earlier filing already reported, and some of those carry a different value;
+`habitat measure index` prints the counts by class, and the README's Measured section quotes them.
+Check time changes on every run; hashing it would change snapshot ids with no change in content.
 
 **Rejected.** One timestamp per fact; overwriting a value when a restatement arrives.
 
-**Cost.** Every read has a knowledge date, latest by default, and we keep every assertion, repeats
+**Cost.** Every read has a knowledge date, latest by default, and every assertion is kept, repeats
 included.
 
 ## 2026-12-01: Record ids are content hashes, and a snapshot id depends only on content
+
+_Superseded in part by "A flat digest over the sorted record ids, not a Merkle tree" below: the
+manifest holds a flat digest, and no Merkle tree exists._
 
 **Decision.** A record's id is the SHA-256 of a canonical binary encoding of the fields an answer can
 show. A snapshot id hashes a manifest: the Merkle root of the sorted ids, record counts and the
@@ -64,28 +70,30 @@ rebuilt in full at each commit.
 
 ## 2026-12-01: Exact vector search instead of an approximate index
 
+_Superseded in part by "Dense ranking reorders what lexical search found" below: the scan covers
+the chunks lexical search found, not a metadata filter over every chunk._
+
 **Decision.** Vectors are float32 BLOBs loaded once into one `Float32Array`; a query filters by
 metadata, then scans what is left exactly.
 
-**Why.** Measured on synthetic vectors: 100,000 x 384 in 26 to 34 ms per query, about 2 ms after
-filtering to 5,000 candidates, with no recall loss. int8 was slower in plain JS (42 ms) and reached
-0.968 recall@10.
+**Why.** An exact scan loses no recall and has no index to build or to keep in step with a
+snapshot.
 
 **Rejected.** An approximate index such as HNSW; sqlite-vec; int8 storage.
 
-**Cost.** Time and memory grow linearly: about 146 MB at 100,000 vectors, and an estimated 150 ms
-per query at 500,000, the point at which we revisit. The vectors measured were not real
-embeddings.
+**Cost.** Time and memory grow linearly with the number of vectors. This repository holds no
+measurement of the scan on real embeddings.
 
 ## 2026-12-01: One schema definition for the HTTP API and the MCP tools
+
+_Superseded in part by "No OpenAPI document; the tools/list bytes are pinned" below._
 
 **Decision.** Each tool's input and output is defined once with zod. The HTTP routes validate with
 it, the MCP server registers it with `registerTool`, and the OpenAPI document comes from
 `z.toJSONSchema`.
 
 **Why.** Two transports cannot drift apart, and the benchmark measures the same surface an HTTP
-client sees. Measured with MCP SDK 1.32.2 and zod 4.6.7: the generated `tools/list` result is 977
-bytes, with the same hash on Node 24 and 26.
+client sees.
 
 **Rejected.** Hand-written OpenAPI beside separate MCP schemas.
 
@@ -102,6 +110,191 @@ variance, and can favour one arm's prose style.
 
 **Rejected.** A model grading free-text answers.
 
-**Cost.** Tasks need answers with a checkable form. Forced `tool_choice` is rejected on the larger
-models, so a turn that ends without `submit_answer` gets one fixed reminder, the same in every arm;
-a second miss counts as a failure.
+**Cost.** Tasks need answers with a checkable form. Requests are sent with adaptive thinking and
+without a forced tool choice, so a turn can end without `submit_answer`; such a turn gets one fixed
+reminder, the same in every arm, and a second miss counts as a failure.
+
+## 2026-12-01: A flat digest over the sorted record ids, not a Merkle tree
+
+**Decision.** The manifest's `recordsDigest` is the SHA-256 of every record id, as raw 32-byte
+values sorted bytewise and concatenated (`digestSortedIds` in `src/core/hash.ts`). This replaces
+the Merkle root of the earlier entry; the rest of that entry stands. The manifest also carries the
+encoding, normalizer and chunker versions and the hash of the metric map, where the earlier entry
+says "the schema version".
+
+**Why.** The snapshot id has one job: to commit to the set of records. A flat digest does that in
+one pass, with no tree shape, odd-leaf rule or domain separation to specify and get wrong. Nothing
+in the system asks whether one record belongs to a snapshot without holding the snapshot, which is
+the only question a tree answers better, and `habitat snapshot verify` recomputes every id anyway.
+
+**Rejected.** A Merkle tree over the ids, kept for inclusion proofs nobody yet requests.
+
+**Cost.** No proof that a single record belongs to a snapshot short of the full list of ids. The
+digest is recomputed over every id at each commit, so a commit costs time linear in the size of the
+store. No measurement in this repository compares the two designs.
+
+## 2026-12-01: Fiscal labels are computed from period dates
+
+**Decision.** Habitat computes the span and class of every period from its dates and the
+company's own fiscal calendar (`labelCompany` in `src/sources/sec/labels.ts`): the company's 10-K
+period ends fix its fiscal years, and shorter periods are placed inside them. The `fy` of the
+company's 10-Ks is used once, by majority, to fix how its fiscal years are numbered against the
+calendar year they end in (`companyOffset` in `src/sources/sec/fiscal-calendar.ts`); after that a
+row's own `fy` and `fp` only check the label, which each answer reports as `check`.
+
+**Why.** `fy` and `fp` describe the filing a row was read from, not the period the row covers. In
+the Apple fixture, revenue for the year ended 2022-09-24 appears with `fy` 2022, 2023 and 2024, once
+for each 10-K that reported it, and a three-month and a nine-month period from one 10-Q both carry
+`fp` Q3. Copying them would file one period under three years.
+
+**Rejected.** Copying `fy` and `fp`; the SEC's `frame`, which names a calendar period, not a
+fiscal one.
+
+**Cost.** A company with no 10-K to anchor its calendar, or whose fiscal year names do not rise by
+one (a changed year end), gets no labels, and its periods can then be asked for only by date. A
+company whose 10-Ks carry no `fy` gets no labels. Periods after the latest 10-K are labelled by
+extrapolation and marked `extrapolated`.
+
+## 2026-12-01: Dates a few days apart are one period
+
+**Decision.** A slot keeps the source's dates exactly. Slots of one company, concept and unit that
+carry the same fiscal label form a period group, and reads address the group. Labelling never puts
+slots more than 7 days apart in one group (`DATE_TOLERANCE_DAYS`).
+
+**Why.** Filers tag one period with slightly different dates in different filings: Tootsie Roll's
+second quarter of 2013 was filed as starting 2013-04-01 and, a year later, as starting 2013-03-31.
+Matching on exact dates would split that history in two and hide whether the later filing changed
+the value. Keeping the exact dates in the slot loses nothing, and the answer lists them as
+`variants`.
+
+**Rejected.** Rounding dates inside the slot's identity, which would discard what the source said
+and change ids whenever the tolerance changed; exact-date matching alone.
+
+**Cost.** The tolerance is one constant for every company. A group that would spread further is
+left without a label, and its slots are reachable only by their own dates.
+
+## 2026-12-01: Later values are classified, not counted
+
+**Decision.** Each later assertion of a period is compared with the value held and classed, testing
+in this order: `confirmed` (equal), `rounding` (one is the other rounded, with at least two
+significant digits on the rounded side), `rescaled` (a ratio of a power of 1,000, or near a whole
+number from 2 to 100 for share units), `changed`. The held value moves for a rescale, a change, or
+a rounding that adds precision (`foldValues` in `src/store/head.ts`). Answers report how many
+changes and rescales a value has behind it.
+
+**Why.** "This number was restated" is the claim an agent most needs to get right, and three
+different things look like it. A balance quoted to fewer digits in a later filing is not a
+restatement. Earnings per share after a stock split is the same fact in new units. Only the third
+kind is a company correcting itself.
+
+**Rejected.** Counting distinct values; letting the latest filing win.
+
+**Cost.** The classes rest on thresholds. A real change that happens to be near a whole-number ratio
+in a per-share value would be read as a split, and a correction that happens to equal a rounding
+would be read as one. The classifier sees values only; it reads no filing text.
+
+## 2026-12-01: Coverage is recorded, and a not-found answer has a family
+
+**Decision.** What the corpus holds for an entity is itself a record (`coverage`: the dates of a
+company's XBRL filings, the dates of an eCFR part's version list). An answer that has no value
+carries one of nine codes in two families that are never mixed (`src/contracts/errors.ts`):
+coverage codes say the index stops short of the question, in-coverage codes are answers about the
+thing asked. A cell is tested in a fixed order, entity, metric, period, value (`readCell` in
+`src/answer/fact-cell.ts`).
+
+**Why.** An agent that reads an empty result as "this does not exist" turns a gap in the index into
+a false statement about the world. The distinction has to be made by the index, which is the only
+party that knows where its coverage ends, and from recorded coverage, not from the absence of rows.
+
+**Rejected.** An empty list; one `not_found` code; an error status.
+
+**Cost.** Coverage is recorded per company and per regulation part, not per concept or section. So
+`not_tagged_in_source` covers both a company that does not report a figure and one that reports it
+under a tag the metric map does not list, and a section of a covered part that was never ingested
+needs its own test to come out as `outside_corpus`.
+
+## 2026-12-01: Regulation text is versioned by section
+
+**Decision.** One passage record is one version of one whole section, valid from its amendment date
+and known from the issue date that first published it. A citation with paragraph designators reads
+its section.
+
+**Why.** The section is the unit the eCFR itself versions: its API lists amendment dates per
+section and serves a section as of a date. Following that needs no interpretation of the text.
+
+**Rejected.** Versions per paragraph, which need a grammar for nested designators that survives
+the irregular numbering real sections have.
+
+**Cost.** One changed paragraph makes a new version of the whole section and stores its text again.
+History says that a section changed, not where. Search works on smaller units (chunks of
+paragraphs) than versioning does.
+
+## 2026-12-01: Labels are versioned per commit
+
+**Decision.** Fiscal labels live outside the records, in whole sets per company and commit
+(`label_set` and `period_label` in `src/store/schema.sql`). A read at commit n uses, for each
+company, the latest set written at or before n, and a snapshot file carries only the sets its
+commit reads.
+
+**Why.** A label depends on the company's whole history: a new 10-K can turn an extrapolated label
+into an anchored one or move a period into another group. Labels cannot be part of a slot's
+identity, or a relabel would change the ids of the slot and of every assertion about it. But if
+there were only one current set, an earlier commit would be read with later labels, and the same
+snapshot would stop giving the same answer.
+
+**Rejected.** Labels inside the slot identity; one table of current labels.
+
+**Cost.** A changed set is stored in full, so the label tables grow with the number of commits that
+change a company's labels. A batch that changes labels without adding a record is written at the
+latest commit, and a file of that commit built before the batch must be rebuilt.
+
+## 2026-12-01: Benchmark gold comes from a second reader, which stops short of independence
+
+**Decision.** Gold for generated fact tasks is read from the raw companyfacts JSON by
+`src/bench/gold/reader.ts`, which has its own period matching, filing order and vintage rules and
+imports only `src/core` and `src/contracts` (a test reads its imports). A candidate becomes a task
+only when this reader and the index agree.
+
+**Why.** It is a cheap, deterministic check on the path from source bytes to an answer: parsing,
+grouping, ordering by filing, the knowledge bound and exact decimals are each implemented twice.
+
+**Rejected.** Gold taken from the index; gold from the filings' XBRL instance documents, which
+would be independent of companyfacts and is not built.
+
+**Cost.** The reader is told which concept, unit and period end the index chose, shares the core
+decimal, date and JSON modules, and reads the same source file. It cannot catch a wrong fiscal
+label, a wrong concept or an error in the source, and tasks exist only where the two agree.
+`docs/BENCHMARK.md` section 6 sets the boundary out in full.
+
+## 2026-12-01: Dense ranking reorders what lexical search found
+
+**Decision.** When a snapshot holds vectors and a local model is configured, the chunks that the
+lexical queries found are ranked by cosine and fused with the lexical ranking by reciprocal rank
+(`searchText` in `src/search/planner.ts`). There is no dense search over every chunk. This replaces
+"filters by metadata, then scans what is left" in the earlier entry.
+
+**Why.** The candidate pool is bounded by the lexical query, so the scan is bounded too, and every
+hit can still be explained by the terms it matched.
+
+**Rejected.** Dense retrieval over the whole snapshot.
+
+**Cost.** Dense ranking cannot recover a passage that shares no word stem with the query, which is
+the case it exists for elsewhere. The path is tested with a hashing stand-in for the model. No
+measurement with a real model is in `bench/results`.
+
+## 2026-12-01: No OpenAPI document; the tools/list bytes are pinned
+
+**Decision.** The HTTP routes read their query strings through fixed parameter tables
+(`src/api/params.ts`) and validate with the tools' zod schemas. No OpenAPI document is generated,
+contrary to the earlier entry. The `tools/list` result is pinned byte for byte by a golden file.
+
+**Why.** The schemas already decide what both transports accept, and no client of an OpenAPI
+document exists yet. The tool definitions are what every agent session pays for first, so their
+size is watched: `npx vitest run src/mcp/tools-list.test.ts` asserts 9,110 bytes for the full
+result and 4,073 bytes (an estimated 1,472 tokens) for the names, descriptions and input schemas a
+model is shown.
+
+**Rejected.** Generating a document nothing reads.
+
+**Cost.** HTTP clients have the README's route table and the error messages, not a machine-readable
+description.

@@ -2,339 +2,386 @@
 
 ## 1. Status
 
-**Draft. Not frozen. No results exist yet.**
+**Built, exercised end to end with a scripted model, not yet run against a paid model.**
 
-This file is the pre-registration. Freezing takes two commits, made after the paid pilot (11.2) and
-before the test split is generated:
+There are no results. No accuracy, cost or latency-per-task figure for any model exists in this
+repository, and nothing here shows that an agent does better with Habitat than with a browser.
+Without `--run`, or for a run folder that holds no records yet, `habitat report` prints the fixed
+"No paid run yet" block; given a run folder with records it prints that run's table, and labels a
+dry run as one.
 
-1. The first commit fixes this text.
-2. The second adds only the values below to this section: the hash of the first commit; sha256 of
-   this file at that commit; sha256 of every task file (development split, hand-built set,
-   FinanceBench mapping table, unanswerable set, coverage-gap set); the snapshot id that tasks and
-   the Habitat arm use; sha256 of the run configuration and of `bench/prices.json`; and the test
-   seed commitment, `sha256(seed || generator commit || snapshot id || sha256 of this file)`, where
-   the seed is 256 random bits.
+This document describes what the code does today. Where the harness falls short of what a
+publishable comparison needs, it says so, and section 14 lists the missing parts as future work.
 
-The seed is revealed in the results commit. Anything changed after the freeze is listed under
-Deviations with its date and reason.
+## 2. The question
 
-## 2. Question and claims
+For questions about the reported financials of US public companies and about the text of US federal
+regulations, does an agent answer more accurately and at lower cost when it can query Habitat than
+when the same model browses the web?
 
-For questions about the reported financials of US public companies, does an agent answer more
-accurately and at lower cost when it can query Habitat than when the same model browses the web?
-
-**Primary outcome, the only hypothesis test.** P1: on the primary set (5.1), with the headline
-model, the mean over tasks of per-task correctness (averaged over trials), Habitat minus browse. The
-claim is that it is positive. It fails if the test in 9.2 gives two-sided p ≥ 0.05 or the estimate
-is at or below zero.
-
-**Primary estimate, reported with an interval and not tested.** P2: billed dollars per task, browse
-over Habitat, on the same tasks. The claim is that Habitat costs less. It fails if the 95% interval
-for the ratio of means includes 1.
-
-**Secondary outcomes, all exploratory:** accuracy on generated tasks, raw and adjudicated; correct
-abstention on unanswerable tasks; results on coverage-gap tasks; tokens by kind; wall-clock time;
-tool calls; the raw-API arm against Habitat; the closed-book floor; the second model; regulation
-checks; citation match; the index's error rate against filings; browse fetch success by domain.
-
-Whatever the results, we will not claim equivalence with browsing, rank arms within a task family,
-make general claims about index coverage, or report results for models that were not run.
+The harness can run that comparison. No claim about the answer is made anywhere until it has been
+run against a real model, and section 13 says how little the present task set could support even
+then.
 
 ## 3. Arms
 
-| Arm       | Tools besides `submit_answer`                                         |
-| --------- | --------------------------------------------------------------------- |
-| `habitat` | The five Habitat tools, through an MCP client talking to the server   |
-| `browse`  | `web_search_20260318` and `web_fetch_20260318`                        |
-| `rawapi`  | One `http_get` tool, limited to `data.sec.gov` and `www.ecfr.gov/api` |
-| `closed`  | None                                                                  |
+| Arm       | Tools besides `submit_answer`                                                |
+| --------- | ---------------------------------------------------------------------------- |
+| `habitat` | The five Habitat tools, through an MCP client of a real `habitat mcp` server |
+| `browse`  | The provider's `web_search_20260318` and `web_fetch_20260318` server tools   |
+| `closed`  | None                                                                         |
 
-**Held equal across arms:**
+**Held equal across arms** (`src/agent/arms.ts`, `src/agent/loop.ts`, `src/agent/anthropic.ts`):
 
-- the model id, adaptive thinking, `effort: "medium"` and `max_tokens` 16,000 per request;
-- a byte-identical system prompt, which says that some tasks cannot be answered and that `not_found`
-  is a valid answer;
-- the task text;
-- the `submit_answer` definition;
-- the limits per task (4.2);
+- the model id, adaptive thinking, effort `medium` and `max_tokens` 16,000 per request;
+- the system prompt, byte for byte, which names no tool and says that some questions cannot be
+  answered and that `not_found` is a valid answer;
+- the task text and the `submit_answer` definition;
+- the limits per task (section 4.2);
 - the reminder rule: a turn that ends without `submit_answer` gets one fixed reminder, and a second
-  miss is `no_submission`;
-- the retry policy: `maxRetries` 4 and a timeout of 300 s;
-- the cache breakpoints;
-- concurrency.
+  such turn ends the trial as `no_submission`;
+- the retry policy, 4 retries and a timeout of 300 s per attempt;
+- prompt caching: the system prompt as one cached block and automatic caching of the conversation;
+- the run order (section 4.4).
 
-The only difference is the tool list. The first `submit_answer` call ends the task.
+The only difference is the tool list. The first valid `submit_answer` call ends the task.
 
-**Habitat arm.** The server opens an exported file that holds exactly the pinned snapshot, so its
-full-text index covers that snapshot and nothing else. Rankings are ordered by (score rounded to 6
-decimals, id). The answer cache is off. Reads honour the task's knowledge date. Revision and
-confirmation counts include only filings up to that date, and the check time, staleness status and
-any later-value flag are left out of responses. The model sees the compact text only. The structured
-envelope is logged and not sent. A test checks that the same query gives the same bytes under a
-different clock and after later commits.
+**Habitat arm.** The harness starts `habitat mcp --snapshot <file>` as a child process and talks to
+it over stdio with the official MCP client (`src/agent/mcp-provider.ts`). The child receives a
+short explicit environment, so a key in the parent never reaches it. The tool list is fetched once
+and sorted by name. The model sees only the compact text of each result; the JSON envelope is not
+sent. Search in this arm is lexical unless the snapshot holds vectors and `HABITAT_MODEL_DIR` is
+set.
 
-**Browse arm.** The browse arm keeps the documented default caller, so dynamic filtering is on,
-because filtering trims fetched pages before they enter context. The parameters are:
+**Browse arm.** Both tools run on the provider's side. Search is limited to 10 uses per request and
+fetch to 15. A fetch reads at most `--fetch-tokens` tokens of a page (one of 20000, 50000 and
+100000; the default is 50000) and bypasses the provider's cache, so a page is read as it stands on
+the run day. Three domains are blocked so that a published task set cannot be found by the agent:
+`huggingface.co`, `github.com` and `raw.githubusercontent.com`. The harness logs each server tool
+call and its error code but never sees the fetched content.
 
-- search `max_uses` 10 and fetch `max_uses` 15, set above the pilot's 95th percentile of use so that
-  the caps rarely bind;
-- `max_content_tokens` chosen by a sweep over {20,000, 50,000, 100,000} on the development split,
-  keeping the most accurate setting and breaking ties by lower cost, since a 10-K can exceed 100,000
-  tokens and its statements sit in the back half;
-- `use_cache: false`, so that every fetch reads the page as it stands on the run day;
-- `blocked_domains` from 10.3.
-
-The full sweep is published. If budget allows, `allowed_callers: ["direct"]` is run as an ablation
-with one trial.
-
-**Raw-API arm.** This arm answers whether Habitat helps because it holds the data or because it
-indexes it. Responses are truncated at 4 bytes per token times the chosen `max_content_tokens`. It
-sends the operator's `HABITAT_USER_AGENT`.
+**Closed arm.** No tools. It shows what the model answers from memory.
 
 **Asymmetries that remain:**
 
-1. Habitat runs on loopback against a local file, while browse fetches remote pages through the
-   provider's servers. Client tool time is reported separately. The browse arm's server tool time
-   cannot be separated from model time.
-2. The same people wrote Habitat's tool descriptions and the tasks.
-3. Browse sees the web on the run day, while Habitat sees the snapshot (10.6).
-4. The provider's fetcher may be refused by `sec.gov` or `ecfr.gov`. The pilot measures fetch error
-   codes by domain, and the README reports them. Refused fetches count against the arm and are not
-   excluded.
-5. Dynamic filtering runs code that the harness cannot see. Its usage is counted.
-6. The tool lists differ, so the prompt caches differ.
+1. Habitat answers from a local file over a pipe, while browsing fetches remote pages through the
+   provider. Client tool time is recorded separately; the provider's tool time cannot be separated
+   from model time.
+2. Habitat's tool descriptions and the task generator are part of one codebase and one design, so
+   the questions may suit the tools.
+3. Browsing sees the web on the run day; Habitat sees the snapshot.
+4. The provider's fetcher may be refused by `sec.gov` or `ecfr.gov`. Refused fetches count against
+   the arm. The harness records the error codes but does not summarize them by domain.
+5. The tool lists differ, so the prompt caches differ.
+6. Fact questions name the XBRL concept and say "as reported in the XBRL financial data" (section
+   5). That wording describes the index's source and favours the arm that reads it.
 
-## 4. Models, limits, trials
+## 4. Models, limits, trials, order
 
-1. The headline model is `claude-sonnet-5-5`. `claude-haiku-5-5` is exploratory: one trial per task
-   and arm, run only after the headline run is complete. It uses direct mode if it does not support
-   dynamic filtering, and the run record says so. The SDK version and the API version it sends are
-   pinned and recorded. Model fallbacks are off.
-2. Limits per task, the same in every arm: 30 model requests (`pause_turn` continuations included),
-   600 s of wall-clock time, and 2,000,000 cumulative input tokens (uncached input, cache writes and
-   cache reads). If more than 2% of any arm's pilot trials hit a limit, the limit is raised for
-   every arm before the freeze.
-3. Trials: k = 3 for every task and arm on the headline model. Sampling settings cannot be fixed
-   (there is no temperature, and thinking cannot be turned off), so variance is measured from
-   trials. We report each task's spread and the share of tasks with mixed outcomes.
-4. Order: a block is one task run across every arm and trial. Blocks run in an order shuffled by the
-   seed, and arms rotate within a block.
+1. The default model is `claude-sonnet-5-5`; `--model` takes any model listed in
+   `bench/prices.json`. No model has been run.
+2. Limits per task, the same in every arm: 30 model requests, 600 s of wall-clock time and
+   2,000,000 cumulative input tokens (uncached input, cache writes and cache reads). A trial that
+   reaches one ends as `limit_hit`.
+3. Trials: 3 per task and arm unless `--trials` says otherwise. The harness sets no sampling
+   parameter, so variance is whatever the trials show.
+4. Order (`src/bench/schedule.ts`): a block is one task run in every arm and every trial. Blocks
+   run in an order shuffled by the seed, and the arms rotate within a block so that no arm always
+   runs first. `--concurrency` defaults to 1.
 
 ## 5. Tasks
 
-**5.1 Primary set, with gold independent of the index.** About 90 tasks over at least 40 companies,
-with at most 3 tasks per company.
+`habitat bench tasks` generates a task set from a snapshot and the companies' raw companyfacts
+files, deterministically: the same snapshot, files, seed and counts write the same bytes. The
+committed set is `bench/tasks/dev.json`, made from the demo snapshot with seed `dev-1`; a test
+regenerates it byte for byte.
 
-- **(a) FinanceBench.** From the open sample at Hugging Face revision
-  `e04404e3a97f69f79c14d42f24981a1c9c3bcd18`, the rows with one numeric answer whose document is a
-  10-K or 10-Q of a company that files XBRL with the SEC. Each row is mapped by hand to a CIK and an
-  accession. At most 3 rows per company are used, chosen by the seed, and every excluded row is
-  listed with its reason. Each question is used verbatim, followed by one added sentence that names
-  the form, the fiscal period with its dates, the filing date and the expected unit. The data is
-  fetched at run time and never committed (CC BY-NC 4.0). Only the mapping table is committed.
-- **(b) Hand-built.** 45 questions written by the repository owner from the primary statements of
-  10-K and 10-Q filings, before any paid run and without consulting the index. At most 2 per
-  company. Each question is worded in the filing's own line-item terms, and its gold carries the
-  filing URL and page. This set also probes the index's coverage.
+```text
+generated 18 tasks from snapshot 76a5b1a36e68 with seed dev-1
 
-**5.2 Generated (secondary).** About 40 tasks built by the test seed from templates over the pinned
-snapshot: single lookups; comparisons, meaning a difference or percent change across two companies
-or two years; and point-in-time questions comparing the value as first reported with the value as of
-the snapshot. Each template has three phrasings, and each task uses one, drawn by the seed. Every
-task states:
+| Kind | Asked | Made |
+| --- | ---: | ---: |
+| lookup | 6 | 6 |
+| comparison | 4 | 4 |
+| point in time | 3 | 3 |
+| regulation | 3 | 3 |
+| unanswerable | 2 | 2 |
 
-- the fiscal period with its start and end dates;
-- the vintage, either "as first reported in the FY2019 10-K filed 2019-10-30" or "as most recently
-  reported in filings up to the snapshot date";
-- the unit and scale;
-- the sign convention;
-- the precision.
+gold disagreements (candidates left out): 0
+```
 
-No task says "latest". Point-in-time tasks are drawn only from slots whose first and last values
-differ by at least five times the tolerance and where the change is not rounding or rescaling.
-Rounding means one value equals the other at fewer significant digits. Rescaling means a ratio near
-a stock-split factor or a power of 1,000. The generator excludes slots with two accessions accepted
-on the same day with different values, periods whose label is inferred, and fourth quarters that are
-never filed.
+Every task is generated. There are no hand-written questions and no question set from outside the
+repository. There is one set, used for development; no held-out test split exists.
 
-**5.3 Unanswerable (15).** These are unanswerable in the world, and each is verified by hand: a
-company that does not exist (checked against EDGAR company search), a false premise, or a period
-ending after the run date. None is built from gaps in the index. The correct response is
-`not_found`, with any reason.
+**5.1 Lookup.** One company, metric and fiscal period, as most recently reported by the snapshot's
+published date (`lookupTasks` in `src/bench/tasks/fact-families.ts`). Fiscal years, quarters and
+quarter-end balances only; half-year and nine-month spans, derived quarters and zero values are
+never asked. An example from the committed set:
 
-**5.4 Coverage gap (10).** These are answerable in the world but outside the index: a company
-outside the corpus, a period before a company's XBRL history, or a segment or extension-tag figure.
-Gold is found by hand. They are scored as answerable tasks, so `not_found` counts as abstained, not
-correct. They are reported separately and never pooled with 5.3.
+> What was the total assets (XBRL concept us-gaap:Assets) of TOOTSIE ROLL INDUSTRIES INC (CIK 98677)
+> at the end of the first quarter of fiscal year 2025 (2025-03-31), as most recently reported in the
+> XBRL financial data of SEC filings made on or before 2026-11-06? Answer in US dollars (USD), to
+> the nearest 100000.
 
-**5.5 Regulation (10).** Closed answers (a date, a citation, an amount, or yes or no) generated from
-paragraph diffs in 12 CFR 1026 and 31 CFR 1010, at dates inside eCFR coverage and not at a coverage
-start date. These are plumbing checks and are reported separately.
+**5.2 Comparison.** A difference between two companies for one metric and fiscal year, or a
+difference or percent change between two consecutive fiscal years of one company
+(`comparisonTasks`). Both values are read as most recently reported. A percent change is asked only
+when both values are positive.
 
-**Splits.** The development and test splits share no companies. The development split holds 30
-hand-written tasks plus tasks generated from a published development seed. All tuning happens on it:
-abstention thresholds, prompts, tool descriptions, the sweep and the pilot. No arm sees a test task
-before the freeze. Abstention thresholds apply only where absence is decidable (entity, metric,
-period, citation). Any threshold on free text is also reported on the externally written questions
-in 5.1(a).
+**5.3 Point in time.** A value as first reported, for a period whose value a later filing changed
+(`pointInTimeTasks`). A period qualifies only when its history holds a real change and no rescale,
+and when the first and latest values differ by at least five times the tolerance; a stock split or
+a rounding is the same fact and makes no task.
 
-**Corpus.** The corpus is every company in 5.1. To that are added, up to 80 companies in total,
-companies drawn by the seed from the SEC's `company_tickers.json` among filers with a 10-K XBRL fact
-in each fiscal year from 2016 to 2025. It also includes 12 CFR 1026 and 31 CFR 1010. The README
-states the counts.
+**5.4 Regulation.** Two mechanical kinds (`regulationTasks` in
+`src/bench/tasks/other-families.ts`): the date on which the text in force on a given day took
+effect, and whether a section's text differed between two days. Days are drawn only from versions
+that a later held version replaced, at most 180 days after the version began, because a snapshot
+that lacks some amendments cannot say how long its last version stayed in force. These tasks are
+stored under the family `lookup` with ids that start `regulation-`.
 
-## 6. Gold answers and circularity
+**5.5 Unanswerable.** Two kinds (`unanswerableTasks`), for which the correct answer is `not_found`:
+a fiscal year five to eight years after the company's latest, whose projected end is after the
+snapshot's published date; and a company whose name is built from a fixed word list and shares no
+word with any entity in the snapshot.
 
-Gold for 5.1 comes from FinanceBench's authors and from the filings, and it uses no Habitat code.
+Every fact question states the company with its CIK, the metric with its XBRL concept, the fiscal
+period with its dates, the vintage ("as most recently reported ... on or before" a date, or "as
+first reported"), the unit and, for single values, the precision. No question says "latest".
 
-Gold for 5.2 comes from `bench/gold/`. That module reads the raw companyfacts and submissions JSON
-with its own period and vintage logic, orders filings by (acceptance time, accession), and imports
-nothing from `src/sources` or `src/search`, which a lint rule enforces. Every task where
-`bench/gold` and Habitat disagree is listed and inspected. This gold still inherits each filer's
-XBRL tagging errors. Generated tasks are in coverage by construction and Habitat should score high
-on them, so they never carry the headline.
+## 6. Gold, and how far its independence goes
 
-On generated tasks, every distinct submitted value that disagrees with gold is checked against the
-primary document from a shuffled sheet with arm labels removed. Both raw and adjudicated scores are
-reported.
+**Fact families.** Each candidate value is read twice: by the index, through the answer service,
+and by a second reader, `src/bench/gold/reader.ts`, from the company's raw companyfacts JSON. A
+candidate becomes a task only when the two agree, and the gold is the second reader's value. A
+disagreement is left out and listed in the task file under `disagreements`. The committed set has
+none.
 
-The index's error rate is measured on 40 assertions sampled at random, stratified by family and
-company, and compared with the filings. It is reported with a Wilson interval, which at that size is
-wide (about 1% to 16% at an observed 5%).
+What the second reader does on its own:
 
-Every check is a CSV row: task, checker, date, filing URL, page, value found and verdict. One
-person, the owner, does the checks and is not blind to the index for the error-rate sample. The
-report says so.
+- it matches facts by exact period end and its own duration ranges (350 to 380 days for a year, 80
+  to 100 for a quarter);
+- it orders filings by filing date and then accession, and picks the earliest or the latest for
+  the vintage;
+- it takes numbers from the source text exactly, never through a floating-point value;
+- it refuses a filing that reports two values for one period, and a vintage whose filings of the
+  same day disagree;
+- it imports nothing from the source adapters, the store or search, which a test in
+  `src/bench/gold/reader.test.ts` enforces by reading its import statements.
 
-The benchmark can therefore show whether an agent with Habitat answers questions about filings, as
-other people phrase them, better than the same agent browsing. It cannot show how much of the world
-the index covers, or how correct XBRL itself is.
+Where the independence ends:
+
+1. The reader is told which concept, unit and period end date the index answered with
+   (`FactReader` in `src/bench/tasks/fact-reads.ts`). It confirms the value and the filing order
+   for that concept and period. It cannot detect a wrong fiscal label or a poor choice among
+   candidate concepts. The question states the concept and the dates, so the gold is right for the
+   question as asked, but an error of that kind in the index would pass unseen.
+2. It shares the index's modules for decimals, dates and exact JSON parsing (`src/core`), so a
+   fault there is common to both.
+3. It reads the same source file as the index. It never opens a filing, so it inherits every
+   tagging error the filer made and everything companyfacts leaves out.
+4. Agreement is a filter. Tasks exist only where the index and the reader agree, so the index is
+   right on generated tasks by construction, and its score on them is not evidence of its
+   correctness.
+5. Both readers are part of one codebase, so a misreading of companyfacts shared by both would
+   pass the agreement check.
+
+**Comparison gold** is exact decimal arithmetic on two gold values.
+
+**Regulation gold** is not independent at all. It is computed from the snapshot's own passage
+records with the same read the index serves. These tasks check the plumbing from a question to the
+right version. Their gold is true of the real regulation only if the snapshot holds every amendment
+between the dates asked; the demo snapshot does not hold every amendment of 12 CFR 1026.43, which
+is why question dates stay within 180 days after a held version began.
+
+**Unanswerable gold** is by construction. A future fiscal year cannot have been filed. A
+constructed company name is checked only against the snapshot: nothing checks that no real company
+has that name.
+
+Nobody has checked any gold value against a filing document.
 
 ## 7. Scoring
 
-1. **Numbers.** Strip currency signs, separators and spaces. Apply scale words and the `unit` field,
-   then convert to the task's unit. The task's unit decides between percent and fraction unless
-   `unit` explicitly says otherwise. A wrong sign is wrong. The tolerance is half a unit in the last
-   place of the requested precision. For FinanceBench it is the larger of that (taken from the gold
-   as written) and 1% of the gold, because those golds were computed by hand from rounded figures.
-2. **Dates.** `YYYY-MM-DD` or "Month D, YYYY", matched exactly.
-3. **Text** (regulation only). Citations are normalized for case, spaces, "§" and the "CFR" form.
-   Yes and no answers are matched exactly.
-4. **Outcomes.**
-   - An answerable task ends as `correct`, `wrong`, `abstained`, `no_submission`, `limit_hit` or
-     `error`.
-   - An unanswerable task ends as `abstained`, which is correct, or `answered`, `no_submission`,
-     `limit_hit` or `error`.
-   - A refusal stop or an API failure after retries is `error`. Running out of context window is
-     `limit_hit`.
-5. **Headline accuracy** is correct trials divided by all answerable trials. Every other outcome
-   counts as not correct. Sensitivity checks: accuracy without `no_submission` trials, and accuracy
-   with one fixed regular-expression extractor applied to the final text of those trials.
-6. **Citations** are secondary. A citation matches if it contains the gold accession, with or
-   without dashes.
-7. **Leakage.** Trials flagged under 10.3 are excluded from the primary analysis and reported. A
-   sensitivity check includes them.
+Scoring reads the `submit_answer` call and nothing else (`src/bench/scoring.ts`,
+`src/bench/normalize.ts`).
+
+1. **Numbers.** Currency signs and words, separators and spaces are dropped. A comma is accepted
+   only between groups of three digits. Parentheses around the whole number make it negative. One
+   scale word (thousand, million, billion, trillion and short forms) multiplies it; a scale word in
+   the value wins over one in `unit`, and a bare number with no unit is read in the scale the
+   question asked for. When the gold is a percent, a value marked as a fraction is multiplied by
+   100, and when the gold is not a percent, a value marked as a percent is divided by 100. A value
+   of the opposite sign to a non-zero gold is wrong. Otherwise it is correct when its distance from
+   gold is at most the task's tolerance.
+2. **Tolerance.** For a single value, half a unit in its last significant place, never coarser than
+   the third significant digit (`valueTolerance` in `src/bench/tasks/arithmetic.ts`): 500000 for
+   383285000000 and 0.005 for 6.13. For a difference, the sum of the two tolerances. For a percent
+   change, the first-order bound from the two tolerances plus one unit in the second decimal place.
+   A relative tolerance exists as an option and is zero in every run.
+3. **Dates.** `YYYY-MM-DD` or "Month D, YYYY", matched exactly.
+4. **Text.** Compared after Unicode normalization and lower-casing, with runs of whitespace, a
+   final period and the section sign removed. Today the only text answers are yes and no.
+5. **Outcomes.** An answerable task ends `correct`, `wrong`, `abstained` (it submitted
+   `not_found`), `no_submission`, `limit_hit` or `error`. An unanswerable task ends `abstained`,
+   which is its correct outcome, or `answered`, `no_submission`, `limit_hit` or `error`. A refusal
+   or an API failure after retries is `error`; running out of context is `limit_hit`.
+6. **Accuracy** is, per task, the share of its trials that ended `correct`, averaged over the
+   answerable tasks. Every other outcome counts as not correct.
+7. **Citations.** A record notes whether a submitted citation contains a gold accession, with or
+   without dashes. The report does not show it.
+
+Not implemented: sensitivity analyses of any kind, extraction of an answer from a turn that never
+called `submit_answer`, and detection of task text in tool results. Every task carries a canary
+string so that leaked task text can be searched for.
 
 ## 8. Measures
 
-All token counts are summed from each response's `usage` block, never estimated:
+In a live run, token counts are summed from each response's `usage` block: uncached input, output,
+cache writes of both lifetimes, cache reads, and the counts of web searches and fetches. Dollars
+are computed from `bench/prices.json` in integer micro-dollars, with the long-context tier where a
+model has one and the search fee per request. `bench/prices.json` is copied from the provider's
+price page on the date in its `asOf` field; no command here checks it, and it must be read again
+before a paid run. Wall-clock time comes from a monotonic clock: total, model and client tool time.
+The report gives p50 and p95 by nearest rank.
 
-- uncached input tokens;
-- output tokens, with thinking tokens shown separately;
-- 5-minute and 1-hour cache writes;
-- cache reads;
-- search, fetch and code-execution request counts.
+In a dry run there is no usage block. Token counts are the pinned estimator's over the text the
+harness sent and received (`DryRunModel` in `src/agent/dry.ts`), and every record carries the model
+id `scripted`.
 
-Tool definition tokens are measured once per model with `count_tokens`, with and without the tools,
-for `habitat` and `rawapi`. The browse arm's definitions cannot be counted (server tools are
-rejected), and the report says so.
-
-Dollars use `bench/prices.json`, which records the date and source. Prices are per million tokens:
-
-- Sonnet 5.5: $2 input, $2.50 and $4 for cache writes, $0.10 for cache reads, $10 output.
-- Haiku 5.5: $0.10, $0.125, $0.20, $0.01 and $0.50, five times higher when a prompt exceeds 100,000
-  tokens, cache included.
-
-Searches cost $10 per 1,000. Fetch and filtering cost tokens only. We report billed dollars and
-list-price dollars, which price all input as uncached, because cache hits depend on scheduling.
-
-Wall-clock time is measured by the harness's monotonic clock: total time, model time, and client
-tool time. It is reported as p50 and p95, with retries and 429 responses for each task. We also
-report tool calls by name and fetch error codes by domain.
+A run folder holds `run.json` (the configuration, with the SHA-256 of the task file and the
+snapshot id), `records.jsonl` (one line per finished trial), `spend.jsonl` (the cost of each
+response as soon as it is known) and one transcript per attempt. The key of a live run is removed
+from transcripts and from recorded submissions by value, along with anything shaped like a
+credential.
 
 ## 9. Statistics
 
-1. **Pairing.** Every arm runs every task. A task's score is its mean over trials.
-2. **Primary test.** A sign-flip permutation test at the company level: sum the paired differences
-   per company, then draw 100,000 random sign assignments with a committed seed. Two-sided, α =
-   0.05.
-3. **Intervals.** A hierarchical bootstrap: resample companies, then tasks within each company,
-   keeping trials together. 10,000 replicates, 95% percentile intervals. It is used for each arm's
-   accuracy, for every difference, and for the ratio of means and the geometric mean of paired
-   ratios for tokens and dollars.
-4. **Resolution.** Wilson half-widths at 80% accuracy are about ±6 points at n = 150, ±8 at 90, ±11
-   at 50 and ±14 at 30; at 50% accuracy they are about ±8, ±10, ±14 and ±18. With about 90 primary
-   tasks and 20% discordant pairs, the smallest gap that P1 can detect is about 11 points. A family
-   of 10 to 40 tasks resolves only 25 to 30 points. Before the freeze, the minimum detectable gap is
-   recomputed by simulation from the pilot and written here.
-5. **Multiple comparisons.** There is one test. Everything else is an estimate with an interval,
-   labelled exploratory, with no p-values.
-6. **Analysis set.** Complete blocks only.
+1. **Unit.** A task's score in an arm is its mean over trials. Only complete tasks are counted:
+   those with a final record for every arm and trial.
+2. **Tests.** The report runs no hypothesis test and prints no p-value.
+3. **Intervals.** Percentile bootstrap intervals at 95% over 10,000 replicates, drawn from the
+   run's seed, resampling tasks with replacement and keeping each task's trials together
+   (`summarize` in `src/bench/report.ts`). They are given for each arm's accuracy, for Habitat
+   minus browse accuracy as a paired difference, and for the ratio of browse mean cost to Habitat
+   mean cost. The report labels them exploratory.
+4. **What the intervals miss.** Tasks are resampled as if independent. They are not: tasks about
+   one company share its filings, and the committed set has two companies. The intervals are
+   therefore too narrow, by an amount this harness does not estimate.
 
 ## 10. Threats to validity
 
-1. **Circularity.** The headline uses only independent gold (5.1). Generated gold comes from
-   separate code (6), disagreements are adjudicated blind, and the index error rate is published.
-2. **Selection.** Generated tasks are in coverage by construction, and the README says so. The
-   hand-built set is written without the index, and 5.4 measures what the index misses.
-3. **Leakage and contamination.** Every task file carries a canary string. Test and hand-built files
-   stay private until the run. The browse arm blocks `huggingface.co`, `github.com`,
-   `raw.githubusercontent.com`, and any mirrors found before the freeze by searching for question
-   text. Every URL is logged. A trial is flagged if any tool result contains a 12-word window of the
-   question. Closed-book accuracy on 5.1(a) is the contamination floor.
-4. **Weak baseline.** The browse arm uses its default configuration, its parameters are swept, its
-   use caps sit above observed need, the raw-API arm is added, and fetch success is measured.
-5. **Overfitting.** All tuning uses the development split, which shares no companies with the test
-   split. External and hand-built tasks are reported apart from generated ones.
-6. **Source drift.** The snapshot is taken at most 7 days before the run, and live sources are
-   re-ingested after it. Tasks whose gold changed in between are flagged, and a sensitivity check
-   excludes them.
-7. **Nondeterminism.** Covered by trials (4.3), pinned versions, and byte-identical Habitat
-   responses (3).
-8. **Cost blowups.** Covered by the budget guard and the cap (11).
+1. **Circularity.** The gold reader's independence stops where section 6 says. No task has gold
+   from outside the index's own source file.
+2. **Selection.** Every task is generated from what the snapshot holds, so every answerable task is
+   in coverage by construction. Nothing measures what the index misses. A browsing agent is asked
+   only questions the index can answer.
+3. **Wording.** Questions name XBRL concepts and CIKs. That removes ambiguity, and it also hands
+   the index arm its own vocabulary.
+4. **Size.** The committed set is 18 tasks over two companies and one regulation section. It
+   cannot support a comparison between arms.
+5. **Contamination.** The task set is public in this repository. The browse arm blocks three
+   domains; a mirror elsewhere would not be blocked, and nothing detects a leak. The closed arm
+   shows what the model answers without tools, which bounds memorization only loosely.
+6. **A weak or broken baseline.** The browse arm's settings were chosen without a pilot. If the
+   provider's fetcher cannot read `sec.gov`, the arm fails for a reason that has nothing to do with
+   browsing as a method.
+7. **Source drift.** Browsing reads the web on the run day; the snapshot is older. A value restated
+   between the two makes the arms answer different questions unless the question pins the vintage,
+   which fact questions do by date.
+8. **Unverified absence.** A constructed company name may belong to a real company.
+9. **Nondeterminism.** Model sampling varies between trials, and the web varies between days.
+   Habitat's answers do not: the same request against the same snapshot gives the same bytes.
 
-## 11. Stopping rules and spending
+## 11. The budget guard
 
-1. No paid call is made without the owner's written approval of an estimate for that stage.
-2. **Pilot.** About 20 development tasks across every arm with one trial each, plus the sweep. It
-   produces each arm's cost per task (median and p90), fetch success by domain, limit hits, the
-   discordance rate and the extractor's coverage. From these come the parameters, the number of
-   tasks and the cap. The pilot is published whatever is decided after it.
-3. **Before the freeze,** a cost table is added here: for each arm, the cost per task (median and
-   p90) × tasks × trials, and the cap.
-4. **Budget guard.** Before each request, the guard reserves the worst case: the previous request's
-   total input tokens, plus `max_tokens`, plus each remaining fetch use at `max_content_tokens`,
-   plus each remaining search at the pilot's 99th-percentile result size and $0.01. A request that
-   could cross the cap is not started. An `enforced_spend_limit_reached` error stops the run.
-5. **Partial runs.** Only complete blocks are analysed. Because block order is random, they are a
-   random subset. The report gives the planned and completed counts and the minimum detectable gap
-   actually achieved.
-6. **Re-runs.** There is no stopping on results. Whole blocks are re-run only after an
-   infrastructure failure, and each re-run is recorded.
+No request is sent unless its worst case fits under the cap (`BudgetGuard` in `src/agent/cost.ts`,
+`runTrial` in `src/agent/loop.ts`).
 
-## 12. What will be published
+- A live run requires `--budget <usd>`. With the browse arm it also requires
+  `--search-result-tokens <n>`, the largest search result the guard should assume, because nothing
+  measured supplies a default.
+- Before each request the guard reserves an upper bound on its cost: the previous request's prompt
+  and output tokens, plus twice the estimate of the text added since (the estimator is not the
+  model's tokenizer), plus 1,000 tokens of overhead, plus every search and fetch the request may
+  make at its largest size, all at the dearest input rate of the tier that total reaches; plus
+  `max_tokens` at the output rate; plus the fee of every allowed search.
+- A reservation that would take spent plus reserved money past the cap is refused, the trial is
+  recorded with `E_BUDGET_CAP`, and no new trial starts. A refusal by the provider at the account's
+  spending limit is recorded as `E_SPEND_LIMIT` and stops the run the same way.
+- After the response the reservation is replaced by the real cost, which is appended to
+  `spend.jsonl` at once. A run resumed in the same folder starts from the larger of the ledger and
+  the records, so money spent by a trial that was killed still counts.
+- Trials stopped by the cap are not scored, and a resumed run runs them again.
 
-- The task files and the FinanceBench mapping table.
-- The prompts and tool definitions.
-- Every transcript as JSONL, with keys never present. Transcripts of FinanceBench rows carry its
-  attribution and licence.
-- The run configuration, the harness commit and the seeds.
-- The snapshot id, the exported snapshot, the vector index as a separate artifact, and a manifest of
-  source files (URL, sha256, fetch time). Reproducing the results means downloading these, verifying
-  the id and re-running. A fresh ingest produces a newer, different snapshot.
-- The pilot, the sweep, the check CSVs, the adjudication sheet, every failure and every excluded
-  trial with its reason, and the README table built by `habitat report`.
+## 12. The dry run
 
-## Deviations
+`habitat bench run --dry` runs the whole harness with a scripted model: no network, no key. In the
+`habitat` arm the script calls `habitat_search` with the question text through the real MCP server
+and then submits `not_found`; in the other arms it submits `not_found` at once. On the committed
+set:
 
-None yet.
+```text
+dry run of 18 tasks x 3 arms x 3 trials: 162 planned, 0 already recorded, 162 recorded now
+nothing spent; the dry requests would cost $0.9226 at claude-sonnet-5-5 prices (an estimate from the pinned token estimator)
+```
+
+The dry run shows that task files load, the MCP server answers, the loop ends on `submit_answer`,
+scoring, records, transcripts, the ledger, resume and the report all work, and that unanswerable
+tasks are scored as abstentions. It shows nothing about any model: its accuracy on answerable tasks
+is zero because the script never answers. The test suite runs it on every change
+(`test/integration/bench/run.test.ts`).
+
+`--estimate` prices the dry run's requests at a model's list prices and writes nothing:
+
+```text
+| Arm | Trials planned | Dry trials | Requests per trial | Input tokens per trial | Output tokens per trial | Estimated cost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| habitat | 54 | 18 | 2 | 5,838 | 199 | $0.7380 |
+| browse | 54 | 18 | 1 | 638 | 59 | $0.1008 |
+| closed | 54 | 18 | 1 | 482 | 59 | $0.0839 |
+
+Estimated total: $0.9226.
+```
+
+This is an estimate and a floor, not a forecast. A real model makes more requests, thinks and
+writes more, and the browse arm's web results cannot be counted offline at all, which is why that
+arm looks cheap here. The table does show one real cost of the index arm: its tool definitions and
+a tool result ride along in every request.
+
+## 13. A paid run
+
+```sh
+npm run habitat -- demo
+npm run habitat -- bench run --tasks bench/tasks/dev.json --snapshot <file> --out .data/runs/live --budget <usd> --search-result-tokens <n>
+npm run habitat -- bench report --run .data/runs/live
+```
+
+It needs `ANTHROPIC_API_KEY` in the environment. It checks the cap, the task file, the snapshot,
+the price table and the key before anything is spent, prints the estimate and the cap, and then
+runs. Run again with the same folder, it resumes.
+
+**What a paid run on the committed set could show.** That the harness works against a real model;
+what each arm costs per task in tokens and dollars on these tasks; how often each arm submits,
+abstains, hits a limit or fails; and whether the browse arm can read the sources at all.
+
+**What it could not show.** That Habitat makes agents more accurate in general. The set is 18
+generated tasks about two companies and one regulation section, worded in the index's vocabulary,
+with gold that is only partly independent, and every answerable task is one the index was already
+checked to answer. A difference between arms on it would be a result about this set.
+
+## 14. Future work
+
+None of the following exists in the repository.
+
+- Questions written from the filings themselves, without the index, and a question set written by
+  other people (FinanceBench is the obvious candidate), with gold that owes nothing to
+  companyfacts.
+- A gold reader over the filings' XBRL instance documents.
+- Tasks that are answerable in the world and outside the index, to measure what coverage costs.
+- A fourth arm with one tool that calls the sources' raw APIs, to separate the value of having the
+  data from the value of indexing it.
+- A check of disputed answers against the filing, by a person, with the arm hidden.
+- A held-out test split whose companies the development set does not share, a protocol frozen
+  before that split is generated, and a pilot that sets the browse arm's parameters.
+- A hypothesis test at the company level and intervals resampled by company.
+- A corpus large enough for any of this to matter.

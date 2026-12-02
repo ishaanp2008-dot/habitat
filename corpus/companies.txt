@@ -1,5 +1,6 @@
-# The demo corpus: 41 large US filers that report on forms 10-K and 10-Q, plus the two
-# companies the test fixtures are cut from. One CIK per line.
+# A company list for a live SEC ingest (the demo uses the test fixtures, not this list):
+# 41 US filers that report on forms 10-K and 10-Q, including the two companies the test
+# fixtures are cut from. One CIK per line.
 # Apple
 320193
 # Microsoft
