@@ -1,0 +1,94 @@
+{
+  "measurement": "latency",
+  "snapshot": "76a5b1a36e681313d95e279347a8ddd702f349771fe8bfaf7f5bef716b915c85",
+  "machine": {
+    "cpu": "AMD Ryzen 7 5800X 8-Core Processor",
+    "cores": 16,
+    "node": "v26.13.1",
+    "platform": "win32 10.0.26300 x64"
+  },
+  "settings": {
+    "seed": "latency-1",
+    "requestsPerPass": 200,
+    "warmPasses": 5,
+    "server": "habitat serve on 127.0.0.1, a child process",
+    "client": "one keep-alive connection, one request at a time"
+  },
+  "results": {
+    "cold": {
+      "byKind": {
+        "facts": {
+          "n": 50,
+          "p50": 3.917,
+          "p95": 5.159,
+          "p99": 7.257
+        },
+        "search": {
+          "n": 50,
+          "p50": 5.155,
+          "p95": 12.601,
+          "p99": 12.894
+        },
+        "passage": {
+          "n": 50,
+          "p50": 1.137,
+          "p95": 2.439,
+          "p99": 15.248
+        },
+        "history": {
+          "n": 50,
+          "p50": 1.331,
+          "p95": 4.708,
+          "p99": 6.424
+        },
+        "all": {
+          "n": 200,
+          "p50": 3.385,
+          "p95": 9.55,
+          "p99": 12.712
+        }
+      },
+      "statuses": {
+        "200": 200
+      }
+    },
+    "warm": {
+      "byKind": {
+        "facts": {
+          "n": 250,
+          "p50": 3.674,
+          "p95": 4.523,
+          "p99": 4.842
+        },
+        "search": {
+          "n": 250,
+          "p50": 4.93,
+          "p95": 12.128,
+          "p99": 12.841
+        },
+        "passage": {
+          "n": 250,
+          "p50": 0.947,
+          "p95": 1.959,
+          "p99": 2.372
+        },
+        "history": {
+          "n": 250,
+          "p50": 0.995,
+          "p95": 4.509,
+          "p99": 4.86
+        },
+        "all": {
+          "n": 1000,
+          "p50": 3.095,
+          "p95": 9.41,
+          "p99": 12.264
+        }
+      },
+      "statuses": {
+        "200": 1000
+      }
+    },
+    "warmRequestsPerSecond": 316.3
+  }
+}

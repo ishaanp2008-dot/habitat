@@ -1,0 +1,176 @@
+{
+  "measurement": "footprint",
+  "snapshot": "76a5b1a36e681313d95e279347a8ddd702f349771fe8bfaf7f5bef716b915c85",
+  "machine": {
+    "cpu": "AMD Ryzen 7 5800X 8-Core Processor",
+    "cores": 16,
+    "node": "v26.13.1",
+    "platform": "win32 10.0.26300 x64"
+  },
+  "settings": {
+    "seed": "footprint-1",
+    "questions": 20,
+    "estimator": "estimateTokens in src/core/tokens.ts; estimates, not model token counts",
+    "toolDefinitions": "name, description and input schema of each tool habitat mcp lists"
+  },
+  "results": {
+    "toolDefinitionBytes": 4073,
+    "toolDefinitionTokens": 1472,
+    "sources": [
+      {
+        "cik": 98677,
+        "name": "TOOTSIE ROLL INDUSTRIES INC",
+        "bytes": 193213,
+        "tokens": 83995
+      },
+      {
+        "cik": 320193,
+        "name": "Apple Inc.",
+        "bytes": 271353,
+        "tokens": 118118
+      }
+    ],
+    "rows": [
+      {
+        "question": "CIK 98677 total_assets Q1 FY2021 latest",
+        "cik": 98677,
+        "compactTokens": 84,
+        "envelopeTokens": 435,
+        "sourceTokens": 83995
+      },
+      {
+        "question": "CIK 98677 revenue FY2010 latest",
+        "cik": 98677,
+        "compactTokens": 85,
+        "envelopeTokens": 438,
+        "sourceTokens": 83995
+      },
+      {
+        "question": "AAPL operating_cash_flow Q3 FY2016 latest",
+        "cik": 320193,
+        "compactTokens": 156,
+        "envelopeTokens": 684,
+        "sourceTokens": 118118
+      },
+      {
+        "question": "AAPL total_assets Q3 FY2011 latest",
+        "cik": 320193,
+        "compactTokens": 79,
+        "envelopeTokens": 433,
+        "sourceTokens": 118118
+      },
+      {
+        "question": "CIK 98677 total_assets Q3 FY2026 latest",
+        "cik": 98677,
+        "compactTokens": 84,
+        "envelopeTokens": 436,
+        "sourceTokens": 83995
+      },
+      {
+        "question": "CIK 98677 dividends_per_share Q1 FY2026 latest",
+        "cik": 98677,
+        "compactTokens": 90,
+        "envelopeTokens": 450,
+        "sourceTokens": 83995
+      },
+      {
+        "question": "AAPL net_income FY2019 latest",
+        "cik": 320193,
+        "compactTokens": 81,
+        "envelopeTokens": 449,
+        "sourceTokens": 118118
+      },
+      {
+        "question": "CIK 98677 capital_expenditure Q3 FY2019 latest",
+        "cik": 98677,
+        "compactTokens": 157,
+        "envelopeTokens": 671,
+        "sourceTokens": 83995
+      },
+      {
+        "question": "AAPL capital_expenditure FY2018 latest",
+        "cik": 320193,
+        "compactTokens": 83,
+        "envelopeTokens": 459,
+        "sourceTokens": 118118
+      },
+      {
+        "question": "AAPL long_term_debt Q1 FY2022 latest",
+        "cik": 320193,
+        "compactTokens": 79,
+        "envelopeTokens": 447,
+        "sourceTokens": 118118
+      },
+      {
+        "question": "CIK 98677 net_income Q3 FY2019 latest",
+        "cik": 98677,
+        "compactTokens": 87,
+        "envelopeTokens": 438,
+        "sourceTokens": 83995
+      },
+      {
+        "question": "CIK 98677 dividends_per_share Q1 FY2010 latest",
+        "cik": 98677,
+        "compactTokens": 90,
+        "envelopeTokens": 449,
+        "sourceTokens": 83995
+      },
+      {
+        "question": "CIK 98677 revenue Q2 FY2009 latest",
+        "cik": 98677,
+        "compactTokens": 86,
+        "envelopeTokens": 438,
+        "sourceTokens": 83995
+      },
+      {
+        "question": "AAPL net_income FY2023 latest",
+        "cik": 320193,
+        "compactTokens": 81,
+        "envelopeTokens": 449,
+        "sourceTokens": 118118
+      },
+      {
+        "question": "AAPL net_income Q3 FY2014 latest",
+        "cik": 320193,
+        "compactTokens": 81,
+        "envelopeTokens": 436,
+        "sourceTokens": 118118
+      },
+      {
+        "question": "AAPL capital_expenditure Q4 FY2016 latest",
+        "cik": 320193,
+        "compactTokens": 155,
+        "envelopeTokens": 681,
+        "sourceTokens": 118118
+      },
+      {
+        "question": "AAPL total_assets Q2 FY2017 latest",
+        "cik": 320193,
+        "compactTokens": 79,
+        "envelopeTokens": 444,
+        "sourceTokens": 118118
+      },
+      {
+        "question": "AAPL revenue Q2 FY2017 latest",
+        "cik": 320193,
+        "compactTokens": 81,
+        "envelopeTokens": 448,
+        "sourceTokens": 118118
+      },
+      {
+        "question": "AAPL accounts_payable Q3 FY2020 latest",
+        "cik": 320193,
+        "compactTokens": 79,
+        "envelopeTokens": 449,
+        "sourceTokens": 118118
+      },
+      {
+        "question": "CIK 98677 dividends_per_share Q3 FY2020 latest",
+        "cik": 98677,
+        "compactTokens": 90,
+        "envelopeTokens": 449,
+        "sourceTokens": 83995
+      }
+    ]
+  }
+}

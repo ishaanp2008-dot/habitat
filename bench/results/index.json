@@ -1,0 +1,36 @@
+{
+  "measurement": "index",
+  "snapshot": "76a5b1a36e681313d95e279347a8ddd702f349771fe8bfaf7f5bef716b915c85",
+  "machine": {
+    "cpu": "AMD Ryzen 7 5800X 8-Core Processor",
+    "cores": 16,
+    "node": "v26.13.1",
+    "platform": "win32 10.0.26300 x64"
+  },
+  "settings": {
+    "seq": 2,
+    "built": "the latest commit, into an empty folder"
+  },
+  "results": {
+    "records": [
+      ["assertion", 2893],
+      ["concept", 19],
+      ["coverage", 6],
+      ["entity", 4],
+      ["filing", 140],
+      ["passage", 7],
+      ["slot", 1391]
+    ],
+    "periodGroups": 1388,
+    "changes": {
+      "first": 1388,
+      "confirmed": 1424,
+      "rounding": 20,
+      "rescaled": 21,
+      "changed": 40
+    },
+    "snapshotBytes": 2015232,
+    "buildMs": 118.08049999999992,
+    "verifyMs": 42.294399999999996
+  }
+}

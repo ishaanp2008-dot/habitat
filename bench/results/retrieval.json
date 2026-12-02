@@ -1,0 +1,44 @@
+{
+  "measurement": "retrieval",
+  "snapshot": "76a5b1a36e681313d95e279347a8ddd702f349771fe8bfaf7f5bef716b915c85",
+  "machine": {
+    "cpu": "AMD Ryzen 7 5800X 8-Core Processor",
+    "cores": 16,
+    "node": "v26.13.1",
+    "platform": "win32 10.0.26300 x64"
+  },
+  "settings": {
+    "seed": "retrieval-1",
+    "sentencesPerSection": 3,
+    "k": 50,
+    "labelledAnswer": "the section the query was taken from",
+    "denseRow": null
+  },
+  "results": {
+    "queries": 19,
+    "methods": [
+      {
+        "method": "lexical",
+        "all": {
+          "queries": 19,
+          "recallAt1": 0.8421052631578947,
+          "recallAt5": 0.8947368421052632,
+          "mrr": 0.859649
+        },
+        "heading": {
+          "queries": 5,
+          "recallAt1": 0.4,
+          "recallAt5": 0.6,
+          "mrr": 0.466667
+        },
+        "sentence": {
+          "queries": 14,
+          "recallAt1": 1,
+          "recallAt5": 1,
+          "mrr": 1
+        }
+      }
+    ],
+    "denseMissing": "no model directory is configured (HABITAT_MODEL_DIR)"
+  }
+}
