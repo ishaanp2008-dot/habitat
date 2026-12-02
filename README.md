@@ -10,9 +10,20 @@ served over an HTTP API and an MCP server (MCP, the Model Context Protocol, is h
 tools). A benchmark harness in the repository runs one model on the same questions with the index,
 with web search and fetch, and with no tools.
 
-**The one benchmark run so far**: the model `claude-sonnet-5-5` on 18 tasks, in three arms (an arm
-is the set of tools the model is given), 3 trials per task and arm. These are six of the columns
-that `npm run habitat -- report --run bench/results/dev-1-claude-sonnet-5-5` prints:
+## The problem
+
+An agent that needs a filed figure or the text of a rule can search the web, but the pages it finds
+are written for people. Such a page may not say which period a number covers, when it was published
+or whether a later filing changed it. The page can change after it is read, so the same answer may
+not be found again. Each search and each page read adds to the cost of the answer. Habitat reads the
+sources ahead of time and answers with the source, the period and the publication date, from a
+snapshot that can be named by its id.
+
+## The one benchmark run so far
+
+The run gave the model `claude-sonnet-5-5` 18 tasks, in three arms (an arm is the set of tools the
+model is given), with 3 trials per task and arm. These are six of the columns that
+`npm run habitat -- report --run bench/results/dev-1-claude-sonnet-5-5` prints:
 
 | Arm     | Accuracy (95% CI)                  | Correct | Wrong | Abstained | Cost per trial |
 | ------- | ---------------------------------- | ------: | ----: | --------: | -------------: |
@@ -60,6 +71,19 @@ how often later filings changed it. The fourth-quarter revenue is not filed on i
 derived from two filed values and cites both; a per-share figure cannot be derived by subtraction,
 so the answer says that only the full-year value exists. The same call also returns the answer as
 JSON (`structuredContent`), and `GET /v1/facts` with the same parameters returns those JSON bytes.
+
+## Try it
+
+With Node 24.2 or later (the `engines` field of `package.json`), from the repository root:
+
+```sh
+npm ci
+npm run habitat -- demo
+npm run habitat -- serve --snapshot .data/demo/snapshots/76a5b1a36e681313d95e279347a8ddd702f349771fe8bfaf7f5bef716b915c85.habitat
+```
+
+Then send the request of [An example](#an-example) from another shell. The
+[Quickstart](#quickstart) has more requests, the Docker image and the checks.
 
 ## What is in the repository
 
@@ -243,7 +267,15 @@ For these 18 tasks, this model and that day:
 
 - **With the index, the model was right in every answerable trial**, 48 of 48, and it called an
   index tool in every trial. It did not get there at once: 62 of its 104 `habitat_facts` calls were
-  refused with `E_BAD_INPUT`, and those round trips are inside the arm's tokens, cost and time.
+  refused with `E_BAD_INPUT`. In 29 of its 54 trials the first call set `known` to the question's
+  cutoff date with quotation marks inside the string (`"\"2026-11-06\""` in JSON), and the server
+  answered
+  `E_BAD_INPUT: habitat_facts: known: expected latest, as_reported or a calendar date YYYY-MM-DD`.
+  The model then repeated the call with its other arguments unchanged: once or twice more with a
+  quoted `known` (the same date, or `"\"latest\""`), refused the same way, and then with `known`
+  left out, which the server read as `latest` and answered. Of those 29 trials, 23 ended correct
+  and the other 6, on the unanswerable tasks, with `not_found`, the correct outcome there. The
+  refused round trips are inside the arm's tokens, cost and time.
 - **With web tools it was right in 33 of 48 and gave a wrong answer in the other 15.** It never
   answered `not_found` on an answerable task. With no tools the model was right in 25, wrong in 18
   and answered `not_found` in 5.
@@ -638,6 +670,54 @@ dated rows (`sec_xbrl`, `ecfr_part`) say what is held. `sources` lists each sour
 version and, over HTTP, when an online ingest last checked it; a snapshot built only from offline
 replays, such as the demo, has an empty list.
 
+### Dense search (optional)
+
+Search is lexical by default. With a local embedding model it also ranks by meaning, but only
+within the hits lexical search found: it reorders them, finds nothing that lexical search missed,
+and its effect on ranking has not been measured. To turn it on:
+
+1. Install the runtime package next to the others, without adding it to `package.json`. The code
+   names no version and checks only that the package exports `pipeline` and `env`; the real-model
+   test below passes with 4.3.2. `npm ci` removes the package, so run this after it:
+
+   ```sh
+   npm install --no-save @huggingface/transformers@4.3.2
+   ```
+
+2. Put the files of the Hugging Face model `Xenova/bge-small-en-v1.5` (an ONNX conversion of
+   `BAAI/bge-small-en-v1.5`; [NOTICE](NOTICE) has its licence) in a folder of that name under a
+   directory of your choice, here `.data/models`. These four files must be there, the
+   full-precision `onnx/model.onnx` among them. Nothing is downloaded at run time.
+
+   ```text
+   .data/models/Xenova/bge-small-en-v1.5/config.json
+   .data/models/Xenova/bge-small-en-v1.5/tokenizer.json
+   .data/models/Xenova/bge-small-en-v1.5/tokenizer_config.json
+   .data/models/Xenova/bge-small-en-v1.5/onnx/model.onnx
+   ```
+
+3. Set `HABITAT_MODEL_DIR` to the directory above the `Xenova` folder, both when the snapshot is
+   built and when it is served (by `habitat serve` or `habitat mcp`). The build embeds the text
+   chunks and prints `embedded <n> chunks with Xenova/bge-small-en-v1.5`; the snapshot id does not
+   change.
+
+   ```sh
+   HABITAT_MODEL_DIR=.data/models npm run habitat -- demo
+   HABITAT_MODEL_DIR=.data/models npm run habitat -- serve --snapshot .data/demo/snapshots/76a5b1a36e681313d95e279347a8ddd702f349771fe8bfaf7f5bef716b915c85.habitat
+   ```
+
+4. Check it. `/v1/status` then ends with `"dense":{"available":true,"reason":null}` and
+   `habitat_status` prints `dense search: available`. Otherwise they give the reason, such as
+   `dense search: unavailable (no model directory is configured (HABITAT_MODEL_DIR))`. A search
+   hit shows both ranks, as in `lexical 1, dense 1, both`.
+
+`src/search/dense/local.test.ts` has one test that loads the real model, skipped unless
+`HABITAT_MODEL_DIR` is set; for that test the variable names the model folder itself:
+
+```sh
+HABITAT_MODEL_DIR=.data/models/Xenova/bge-small-en-v1.5 npx vitest run src/search/dense/local.test.ts
+```
+
 ## Limits
 
 - **The corpus here is a demo.** Two companies, thirteen concepts each, and five regulation
@@ -692,8 +772,21 @@ replays, such as the demo, has an empty list.
   reads, so one slow query delays the rest. Latency was measured one request at a time.
 - **Search is lexical unless a local model is configured.** Dense ranking needs
   `HABITAT_MODEL_DIR` at build and serve time and the `@huggingface/transformers` package, which is
-  not a dependency and is installed separately ([NOTICE](NOTICE)). It reorders only what lexical
-  search found, and has no measurement in this repository.
+  not a dependency and is installed separately ([Dense search](#dense-search-optional) has the
+  steps; [NOTICE](NOTICE) the licences). It reorders only what lexical search found, and has no
+  measurement in this repository.
+- **There is no answer cache and no scheduled refresh.** The server answers every request from the
+  one snapshot file it opened. Newer data arrives only when someone runs `habitat ingest`, builds a
+  snapshot and serves it. Clients and proxies can cache answers over HTTP: a 200 answer carries an
+  `ETag`, and `If-None-Match` with that tag gets a 304. `Cache-Control` is
+  `public, max-age=31536000, immutable` for a request that pins `snapshot`,
+  `max-age=60, stale-while-revalidate=300` for one that does not, and `no-store` for status. The
+  ingest keeps the body of every successful fetch in its blob store, so a run can be replayed
+  offline. An online run reuses from it only a dated eCFR section version, and fetches everything
+  else again. Freshness is stated by the data: `published` is the latest filing or issue date the
+  snapshot holds, and a dated coverage row's `to` says how far its source reaches. The only
+  wall-clock time in an answer is `checkedAt` in `/v1/status`, which an online ingest sets. The
+  demo's `sources` list is empty, and `habitat_status` sends `null` for every source.
 - **Token counts are estimates.** Budgets and footprints use a pinned byte rule, not a tokenizer.
   A budget packs the compact text of an answer. The JSON envelope of the same answer is not
   bounded by it; the footprint table above shows how much larger it is.
@@ -711,6 +804,8 @@ replays, such as the demo, has an empty list.
 5. A pool of readers, and a measurement under concurrent load.
 6. An OpenAPI document generated from the tool schemas, and proofs that a record belongs to a
    snapshot.
+7. Accept a `known` value sent inside its own quotation marks, or name the value received in the
+   refusal. A run made after either change measures a different server from the committed run.
 
 ## Licence
 

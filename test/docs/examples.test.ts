@@ -3,7 +3,9 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 import { renderCompact } from '../../src/answer/compact.ts';
+import { PINNED_CACHE_CONTROL, UNPINNED_CACHE_CONTROL } from '../../src/api/app.ts';
 import { canonicalQuery, entityTag } from '../../src/api/etag.ts';
+import { NO_STORE } from '../../src/api/responses.ts';
 import { PROTOCOL_MAX_RETRIES, PROTOCOL_TIMEOUT_MS } from '../../src/agent/anthropic.ts';
 import {
   BROWSE_BLOCKED_DOMAINS,
@@ -483,6 +485,10 @@ describe('constants the documents state', () => {
       .split('\n')
       .filter((line) => /^\d+$/.test(line.trim()));
     expect(text).toContain(`lists ${String(companies.length)} companies`);
+    // The Cache-Control values the Limits quote are the ones the server sends.
+    for (const value of [PINNED_CACHE_CONTROL, UNPINNED_CACHE_CONTROL, NO_STORE]) {
+      expect(spans, `the README does not quote ${value}`).toContain(value);
+    }
   });
 
   it('docs/ARCHITECTURE.md', () => {

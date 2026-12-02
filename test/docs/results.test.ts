@@ -40,8 +40,9 @@ const detailed = rendered(true);
 
 const readme = readRepoFile('README.md');
 const benchmark = readRepoFile('docs/BENCHMARK.md');
-// The first screen of the README: everything above its first section heading.
-const firstScreen = readme.split('\n## ')[0] ?? '';
+// The first screen of the README: the opening description, "The problem" and the headline result
+// with its caution, so everything above the section "An example".
+const firstScreen = readme.split('\n## An example\n')[0] ?? '';
 const readmeResults = section(readme, 'Benchmark results');
 const status = section(benchmark, '1. Status');
 const dryRun = section(benchmark, '12. The dry run');
@@ -84,23 +85,77 @@ const habitatPrompt = sum(ofArm('habitat').map((record) => promptTokens(record.u
 
 interface TranscriptEvent {
   readonly kind: string;
+  readonly task?: string;
+  readonly trial?: number;
   readonly name?: string;
   readonly isError?: boolean;
   readonly text?: string;
-  readonly input?: { readonly known?: unknown };
+  readonly input?: { readonly known?: unknown; readonly [field: string]: unknown };
 }
 
-function habitatTranscriptEvents(): TranscriptEvent[] {
+/** The transcript of one habitat-arm trial: its task, its trial number and its events in order. */
+interface HabitatTranscript {
+  readonly task: string;
+  readonly trial: number;
+  readonly events: readonly TranscriptEvent[];
+}
+
+function habitatTranscripts(): HabitatTranscript[] {
   return readdirSync(join(repoRoot, RUN, 'transcripts'))
     .filter((name) => name.includes('.habitat.'))
     .sort()
-    .flatMap((name) =>
-      readRepoFile(`${RUN}/transcripts/${name}`)
+    .map((name) => {
+      const events = readRepoFile(`${RUN}/transcripts/${name}`)
         .split('\n')
         .filter((line) => line !== '')
-        .map((line) => JSON.parse(line) as TranscriptEvent),
-    );
+        .map((line) => JSON.parse(line) as TranscriptEvent);
+      const start = events.find((event) => event.kind === 'start');
+      return { task: start?.task ?? '', trial: start?.trial ?? 0, events };
+    });
 }
+
+function habitatTranscriptEvents(): TranscriptEvent[] {
+  return habitatTranscripts().flatMap((transcript) => transcript.events);
+}
+
+/** A tool call and the result that answered it. */
+interface AnsweredCall {
+  readonly call: TranscriptEvent;
+  readonly result: TranscriptEvent | undefined;
+}
+
+function answeredCalls(events: readonly TranscriptEvent[]): AnsweredCall[] {
+  return events.flatMap((event, i) =>
+    event.kind === 'tool_call'
+      ? [{ call: event, result: events.slice(i + 1).find((next) => next.kind === 'tool_result') }]
+      : [],
+  );
+}
+
+// The habitat trials whose calls were refused, as the documents describe them: what the first call
+// sent, how many refusals each trial had, and how each trial ended.
+const refusedTrials = habitatTranscripts().filter((transcript) =>
+  transcript.events.some((event) => event.kind === 'tool_result' && event.isError === true),
+);
+const refusalsIn = (transcript: HabitatTranscript): number =>
+  transcript.events.filter((event) => event.kind === 'tool_result' && event.isError === true)
+    .length;
+const outcomeOf = (transcript: HabitatTranscript): string | undefined =>
+  ofArm('habitat').find(
+    (record) => record.task === transcript.task && record.trial === transcript.trial,
+  )?.outcome;
+const refusedCorrect = refusedTrials.filter((t) => outcomeOf(t) === 'correct');
+const refusedAbstained = refusedTrials.filter((t) => outcomeOf(t) === 'abstained');
+const refusedTwice = refusedTrials.filter((t) => refusalsIn(t) === 2);
+const refusedThrice = refusedTrials.filter((t) => refusalsIn(t) === 3);
+const refusalNumbers = [
+  refusedTrials.length,
+  ofArm('habitat').length,
+  refusedCorrect.length,
+  refusedAbstained.length,
+  refusedTwice.length,
+  refusedThrice.length,
+].map(String);
 
 // The browse arm's results by the companies a question names. A fact question names each company
 // with its CIK, written after the company's name; a regulation question names none.
@@ -359,6 +414,86 @@ describe('the run folder the documents report', () => {
     expect(oneLine(benchmarkResults)).toContain(`${counts}, every one with the same message`);
     expect(oneLine(readmeResults)).toContain(counts);
   });
+
+  it('holds what the model sent, what the server answered and what the model did next', () => {
+    const [message = ''] = new Set(
+      habitatTranscriptEvents()
+        .filter((event) => event.kind === 'tool_result' && event.isError === true)
+        .map((event) => event.text),
+    );
+    const quoted = (value: string): string => `"${value}"`;
+    const cutoffs = new Set<string>();
+    for (const transcript of refusedTrials) {
+      const where = `${transcript.task} trial ${String(transcript.trial)}`;
+      const question = tasks.find((task) => task.id === transcript.task)?.question ?? '';
+      const cutoff = /on or before (\d{4}-\d{2}-\d{2})/.exec(question)?.[1] ?? 'none';
+      cutoffs.add(cutoff);
+      const calls = answeredCalls(transcript.events);
+      // The first call of the trial is refused, and it sent the question's cutoff date quoted.
+      const [first] = calls;
+      expect(first?.call.name, where).toBe('habitat_facts');
+      expect(first?.result?.isError, where).toBe(true);
+      expect(first?.call.input?.known, where).toBe(quoted(cutoff));
+      // Then the same call, with nothing but `known` changed, until `known` is left out and the
+      // call is answered.
+      const facts = calls.filter((entry) => entry.call.name === 'habitat_facts');
+      const accepted = facts.findIndex((entry) => entry.result?.isError !== true);
+      expect(accepted, where).toBe(refusalsIn(transcript));
+      const others = (input: TranscriptEvent['input']): Record<string, unknown> =>
+        Object.fromEntries(Object.entries(input ?? {}).filter(([field]) => field !== 'known'));
+      for (const [i, entry] of facts.slice(0, accepted + 1).entries()) {
+        const known = entry.call.input?.known;
+        expect(others(entry.call.input), where).toEqual(others(first?.call.input));
+        if (i < accepted) {
+          expect([quoted(cutoff), quoted('latest')], where).toContain(known);
+          expect(entry.result?.text, where).toBe(message);
+        } else {
+          expect(known, where).toBeUndefined();
+        }
+      }
+      expect([2, 3], where).toContain(refusalsIn(transcript));
+    }
+    // One cutoff date, which the documents quote as the JSON of the string the model sent.
+    expect(cutoffs.size).toBe(1);
+    const [cutoff = ''] = cutoffs;
+    const sentDate = `\`${JSON.stringify(quoted(cutoff))}\``;
+    const sentLatest = `\`${JSON.stringify(quoted('latest'))}\``;
+
+    // Every trial ended right: correct where there is an answer, not_found where there is none.
+    expect(refusedCorrect.length + refusedAbstained.length).toBe(refusedTrials.length);
+    expect(refusedTwice.length + refusedThrice.length).toBe(refusedTrials.length);
+    for (const transcript of refusedAbstained) {
+      const gold = tasks.find((task) => task.id === transcript.task)?.gold.kind;
+      expect(gold, transcript.task).toBe('not_found');
+    }
+
+    const [trials, all, correct, abstained, twice, thrice] = refusalNumbers;
+    const ending = (among: string): string =>
+      `Of ${among} trials, ${String(correct)} ended correct and the other ${String(abstained)}, ` +
+      'on the unanswerable tasks, with `not_found`, the correct outcome there.';
+    const answered = 'which the server read as `latest` and answered.';
+    const readmeText = oneLine(readmeResults);
+    expect(readmeText).toContain(
+      `In ${String(trials)} of its ${String(all)} trials the first call set \`known\` to the ` +
+        `question's cutoff date with quotation marks inside the string (${sentDate} in JSON), ` +
+        `and the server answered \`${message}\`.`,
+    );
+    expect(readmeText).toContain(`the same date, or ${sentLatest}`);
+    expect(readmeText).toContain(answered);
+    expect(readmeText).toContain(ending(`those ${String(trials)}`));
+    const benchmarkText = oneLine(benchmarkResults);
+    expect(benchmarkText).toContain(
+      `In ${String(trials)} of the ${String(all)} trials the model's first call set \`known\` to ` +
+        `the cutoff date its question names, with quotation marks inside the string ` +
+        `(${sentDate} in JSON). The server answered \`${message}\`.`,
+    );
+    expect(benchmarkText).toContain(`the same date, or ${sentLatest}`);
+    expect(benchmarkText).toContain(answered);
+    expect(benchmarkText).toContain(
+      `So ${String(twice)} of those trials were refused twice and ${String(thrice)} three times.`,
+    );
+    expect(benchmarkText).toContain(ending(`the ${String(trials)}`));
+  });
 });
 
 describe('the report blocks the documents quote', () => {
@@ -425,6 +560,7 @@ describe('the prose around the results', () => {
     formatCount(sum(ledger)),
     String(ledger.length),
     ...byCompanyNumbers,
+    ...refusalNumbers,
   ];
   // Section 12 quotes the dry-run estimate, which examples.test.ts holds to the command's output.
   const allowed = new Set([

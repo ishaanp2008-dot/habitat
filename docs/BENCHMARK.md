@@ -619,9 +619,16 @@ this run adds, for these 18 tasks, this model and that day:
    were billed.
 4. **Many calls to the index were refused.** The habitat arm made 176 requests in its 54 trials. 62
    of its 104 `habitat_facts` calls were refused with `E_BAD_INPUT`, every one with the same
-   message: the `known` argument had arrived wrapped in a second pair of quotation marks. Each
-   refusal cost a round trip, which is inside that arm's tokens, cost and time. Every trial still
-   ended correct or, on the unanswerable tasks, with `not_found`.
+   message. The transcripts show the cause. In 29 of the 54 trials the model's first call set
+   `known` to the cutoff date its question names, with quotation marks inside the string
+   (`"\"2026-11-06\""` in JSON). The server answered
+   `E_BAD_INPUT: habitat_facts: known: expected latest, as_reported or a calendar date YYYY-MM-DD`.
+   The model then repeated the call with its other arguments unchanged: once or twice more with a
+   quoted `known` (the same date, or `"\"latest\""`), refused the same way, and then with `known`
+   left out, which the server read as `latest` and answered. So 25 of those trials were refused
+   twice and 4 three times. Each refusal cost a round trip, which is inside that arm's tokens, cost
+   and time. Of the 29 trials, 23 ended correct and the other 6, on the unanswerable tasks, with
+   `not_found`, the correct outcome there.
 5. **Time.** The median trial took 5.5 s in the habitat arm and 6.9 s in the browse arm; the 95th
    percentile was 7.2 s against 40.8 s. Asymmetry 1 of section 3 applies: one arm reads a local
    file and the other the web.
