@@ -2,7 +2,7 @@ import type { DerivedFrom, FactInput } from '../../contracts/envelope.ts';
 import type { Decimal, IsoDate } from '../../contracts/ids.ts';
 import { addDays, daysBetween } from '../../core/date.ts';
 import { subtractDecimals } from '../../core/decimal.ts';
-import { DATE_TOLERANCE_DAYS } from './labels.ts';
+import { DATE_TOLERANCE_DAYS } from './fiscal-calendar.ts';
 
 /** A quarter computed as the difference of two filed values of one fiscal year. */
 export interface DerivedQuarter {

@@ -56,7 +56,7 @@ describe('secConfig', () => {
     const result = secConfig(['320193', '12345678901', 'abc', '']);
     expect(!result.ok && result.error.code).toBe('E_BAD_INPUT');
     expect(!result.ok && result.error.message).toBe(
-      'E_BAD_INPUT: not a CIK: "12345678901", "abc", ""',
+      'E_BAD_INPUT: not a CIK: "12345678901", "abc", ""; a CIK is 1 to 10 digits, one per line.',
     );
   });
 });

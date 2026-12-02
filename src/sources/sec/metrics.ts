@@ -191,14 +191,14 @@ export function unitMatches(kind: UnitKind, unit: string): boolean {
 }
 
 /** The record tag the metric map is encoded under; it is not a record kind and shares no tag. */
-export const METRIC_MAP_TAG = 0x20;
+const METRIC_MAP_TAG = 0x20;
 
 /**
  * The canonical bytes of a metric map: per metric, in the order given, its name, label, period
  * kind, unit kind and candidates in priority order. Any change to a name, a candidate or its
  * position changes the bytes.
  */
-export function encodeMetricMap(metrics: readonly Metric[]): Uint8Array {
+function encodeMetricMap(metrics: readonly Metric[]): Uint8Array {
   const writer = new Writer(METRIC_MAP_TAG).integer(metrics.length);
   for (const metric of metrics) {
     writer

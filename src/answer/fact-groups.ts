@@ -12,7 +12,7 @@ import type {
 import type { GroupHead, Known, PeriodGroup, StoreReader } from '../contracts/store.ts';
 import { daysBetween } from '../core/date.ts';
 import { deriveQuarters, isCurrencyUnit, type DerivedQuarter } from '../sources/sec/derive.ts';
-import { DATE_TOLERANCE_DAYS } from '../sources/sec/labels.ts';
+import { DATE_TOLERANCE_DAYS } from '../sources/sec/fiscal-calendar.ts';
 
 /** Whether a concept is reported over periods or at instants, read from its slots. */
 export type ConceptKind = 'duration' | 'instant';
@@ -101,11 +101,7 @@ function sameLabel(a: FiscalLabel, b: FiscalLabel): boolean {
 }
 
 /** The label a fiscal period has for a concept of this kind: the duration itself, or its closing balance. */
-export function labelFor(
-  kind: ConceptKind,
-  fiscalYear: number,
-  periodClass: DurationClass,
-): FiscalLabel {
+function labelFor(kind: ConceptKind, fiscalYear: number, periodClass: DurationClass): FiscalLabel {
   return kind === 'duration'
     ? { fiscalYear, periodClass }
     : { fiscalYear, periodClass: 'instant', quarter: instantQuarter(periodClass) };
@@ -190,7 +186,7 @@ const inputClasses: readonly DurationClass[] = ['Q1', 'H1', '9M', 'FY'];
  * `Q4 = FY - 9M`) by the SEC source's `deriveQuarters`, in the first currency unit that allows it,
  * with the heads of both inputs. Undefined when the inputs have no heads at `known`.
  */
-export function deriveAt(
+function deriveAt(
   reader: StoreReader,
   groups: ConceptGroups,
   fiscalYear: number,

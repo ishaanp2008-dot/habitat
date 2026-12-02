@@ -18,37 +18,17 @@ import {
 } from '../../contracts/records.ts';
 import type { NormalizedUnit } from '../../contracts/source.ts';
 import { err, ok, type Result } from '../../core/result.ts';
-import { compareFilings, labelCompany, type LabelInput, type LabelOutcome } from './labels.ts';
-import type { CompanyFacts, SubmissionRow, Submissions, SubmissionsPage } from './parse.ts';
+import { compareFilings } from './fiscal-calendar.ts';
+import { labelCompany, type LabelInput, type LabelOutcome } from './labels.ts';
+import { filingDrafts, secError, type CompanyFiles } from './filings.ts';
+import type { CompanyFacts } from './parse.ts';
 import { secDraftId, type SecDraft } from './record-id.ts';
-
-/** Everything fetched for one company. Any number of copies of each file, in any order. */
-export interface CompanyFiles {
-  readonly companyFacts: readonly CompanyFacts[];
-  readonly submissions: readonly Submissions[];
-  /** Older submissions pages by file name. */
-  readonly pages: readonly { readonly name: string; readonly page: SubmissionsPage }[];
-}
 
 /** A company's records, with what labelling decided, for `ingest` to report. */
 export interface NormalizedCompany {
   readonly unit: NormalizedUnit;
   readonly entity: EntityKey;
   readonly labelling: LabelOutcome;
-}
-
-interface AccessionFacts {
-  readonly form: string;
-  readonly filed: IsoDate;
-  readonly fy: number | null;
-  readonly fp: string | null;
-  /** The latest period end among the accession's facts, cover-page (`dei`) facts aside. */
-  latestEnd: IsoDate | null;
-  latestAnyEnd: IsoDate;
-}
-
-function failure(code: HabitatError['code'], message: string): HabitatError {
-  return { code, message: `${code}: ${message}` };
 }
 
 function maxString<T extends string>(values: Iterable<T>): T | null {
@@ -59,125 +39,6 @@ function maxString<T extends string>(values: Iterable<T>): T | null {
     }
   }
   return best;
-}
-
-function collectAccessions(
-  files: CompanyFiles,
-): Result<Map<Accession, AccessionFacts>, HabitatError> {
-  const accessions = new Map<Accession, AccessionFacts>();
-  for (const facts of files.companyFacts) {
-    for (const concept of facts.concepts) {
-      const cover = concept.concept.startsWith('dei:');
-      for (const { rows } of concept.units) {
-        for (const row of rows) {
-          const seen = accessions.get(row.accn);
-          if (seen === undefined) {
-            accessions.set(row.accn, {
-              form: row.form,
-              filed: row.filed,
-              fy: row.fy,
-              fp: row.fp,
-              latestEnd: cover ? null : row.end,
-              latestAnyEnd: row.end,
-            });
-            continue;
-          }
-          if (seen.fy !== row.fy || seen.fp !== row.fp) {
-            return err(failure('E_SEC_FISCAL_VARIES', `fy or fp varies within ${row.accn}`));
-          }
-          if (seen.form !== row.form || seen.filed !== row.filed) {
-            return err(failure('E_SEC_FILING_CONFLICT', `form or filed varies within ${row.accn}`));
-          }
-          if (!cover && (seen.latestEnd === null || row.end > seen.latestEnd)) {
-            seen.latestEnd = row.end;
-          }
-          if (row.end > seen.latestAnyEnd) {
-            seen.latestAnyEnd = row.end;
-          }
-        }
-      }
-    }
-  }
-  return ok(accessions);
-}
-
-function submissionRows(files: CompanyFiles): Result<Map<Accession, SubmissionRow>, HabitatError> {
-  const rows = new Map<Accession, SubmissionRow>();
-  const tables = [
-    ...files.submissions.map((s) => s.filings),
-    ...files.pages.map((p) => p.page.filings),
-  ];
-  for (const table of tables) {
-    for (const row of table) {
-      const seen = rows.get(row.accession);
-      if (seen === undefined) {
-        rows.set(row.accession, row);
-      } else if (
-        seen.filingDate !== row.filingDate ||
-        seen.reportDate !== row.reportDate ||
-        seen.accepted !== row.accepted ||
-        seen.form !== row.form
-      ) {
-        return err(failure('E_SEC_FILING_CONFLICT', `submissions disagree on ${row.accession}`));
-      }
-    }
-  }
-  return ok(rows);
-}
-
-// Submissions are complete when every older page that a copy of the main file names was fetched.
-function submissionsComplete(files: CompanyFiles): boolean {
-  const held = new Set(files.pages.map((p) => p.name));
-  return (
-    files.submissions.length > 0 &&
-    files.submissions.every((s) => s.olderPages.every((name) => held.has(name)))
-  );
-}
-
-function filingDrafts(
-  cik: string,
-  files: CompanyFiles,
-): Result<Map<Accession, FilingDraft>, HabitatError> {
-  const facts = collectAccessions(files);
-  if (!facts.ok) {
-    return facts;
-  }
-  const rows = submissionRows(files);
-  if (!rows.ok) {
-    return rows;
-  }
-  const complete = submissionsComplete(files);
-  const filings = new Map<Accession, FilingDraft>();
-  for (const [accession, fact] of facts.value) {
-    const row = rows.value.get(accession);
-    if (row === undefined && complete) {
-      return err(
-        failure('E_SEC_ACCESSION_MISSING', `${accession} is in companyfacts, not in submissions`),
-      );
-    }
-    const common = { accession, cik, fy: fact.fy, fp: fact.fp };
-    filings.set(
-      accession,
-      row === undefined
-        ? {
-            ...common,
-            form: fact.form,
-            filed: fact.filed,
-            accepted: null,
-            reportDate: fact.latestEnd ?? fact.latestAnyEnd,
-            reportDateFrom: 'facts',
-          }
-        : {
-            ...common,
-            form: row.form,
-            filed: row.filingDate,
-            accepted: row.accepted,
-            reportDate: row.reportDate,
-            reportDateFrom: 'submissions',
-          },
-    );
-  }
-  return ok(filings);
 }
 
 function midnight(date: IsoDate): IsoTimestamp {
@@ -195,7 +56,7 @@ function datedFacts(
       facts.concepts.flatMap((c) => c.units.flatMap((u) => u.rows.map((r) => r.filed))),
     );
     if (newest === null) {
-      return err(failure('E_SOURCE_SHAPE', `companyfacts of ${facts.cik} holds no facts`));
+      return err(secError('E_SOURCE_SHAPE', `companyfacts of ${facts.cik} holds no facts`));
     }
     dated.push({ facts, newest });
   }
@@ -226,7 +87,7 @@ function entityDrafts(
   for (const s of files.submissions) {
     const newest = maxString(s.filings.map((row) => row.accepted));
     if (newest === null) {
-      return err(failure('E_SOURCE_SHAPE', `submissions of ${s.cik} list no filings`));
+      return err(secError('E_SOURCE_SHAPE', `submissions of ${s.cik} list no filings`));
     }
     const attrs: [string, string][] = [];
     if (s.fiscalYearEnd !== null) {
@@ -312,16 +173,16 @@ export function normalizeCompany(files: CompanyFiles): Result<NormalizedCompany,
   const ciks = new Set([...files.companyFacts, ...files.submissions].map((f) => f.cik));
   const [cik] = ciks;
   if (cik === undefined || files.companyFacts.length === 0) {
-    return err(failure('E_BAD_INPUT', 'a company needs at least one companyfacts file'));
+    return err(secError('E_BAD_INPUT', 'a company needs at least one companyfacts file'));
   }
   if (ciks.size > 1) {
     return err(
-      failure('E_BAD_INPUT', `files of several companies: ${[...ciks].sort().join(', ')}`),
+      secError('E_BAD_INPUT', `files of several companies: ${[...ciks].sort().join(', ')}`),
     );
   }
   const key = secEntityKey(cik);
   if (!key.ok) {
-    return err(failure('E_BAD_INPUT', `not a CIK: ${cik}`));
+    return err(secError('E_BAD_INPUT', `not a CIK: ${cik}`));
   }
   const dated = datedFacts(files);
   if (!dated.ok) {

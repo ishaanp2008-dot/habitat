@@ -13,7 +13,7 @@ import { companyFactsUrl, submissionsUrl } from '../../../src/sources/sec/adapte
 // only on the sample bytes.
 
 /** Bumped whenever the same samples would cut to different fixture bytes. */
-export const CUTTER_VERSION = 1;
+const CUTTER_VERSION = 1;
 
 /** The concepts kept per company, each with all of its units and rows. */
 export const CUT_CONCEPTS: Readonly<Record<string, readonly string[]>> = {
@@ -95,7 +95,7 @@ function inline(value: JsonExact): string {
  * spaces per level, except that an object inside an array is written on one line, so each fact
  * row is one line. Ends with a newline.
  */
-export function writeExactJson(value: JsonExact): string {
+function writeExactJson(value: JsonExact): string {
   const write = (node: JsonExact, indent: string): string => {
     const inner = `${indent}  `;
     if (Array.isArray(node)) {
@@ -216,7 +216,7 @@ export function cutSubmissions(text: string, accessions: ReadonlySet<string>): s
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** The day of an HTTP `Date` header (`Tue, 01 Dec 2026 18:50:21 GMT`) as `2026-12-01`. */
-export function headerDay(headers: string): IsoDate {
+function headerDay(headers: string): IsoDate {
   const match = /^Date: \w{3}, (\d{2}) (\w{3}) (\d{4}) /m.exec(headers);
   const month = months.indexOf(match?.[2] ?? '') + 1;
   const parsed = parseIsoDate(

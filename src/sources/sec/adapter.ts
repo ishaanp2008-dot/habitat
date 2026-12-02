@@ -1,7 +1,8 @@
 import type { HabitatError } from '../../contracts/errors.ts';
 import type { Fetched, NormalizedUnit, PlanItem, SourceAdapter } from '../../contracts/source.ts';
 import { err, ok, type Result } from '../../core/result.ts';
-import { normalizeCompany, type CompanyFiles } from './normalize.ts';
+import type { CompanyFiles } from './filings.ts';
+import { normalizeCompany } from './normalize.ts';
 import {
   parseCompanyFacts,
   parseSubmissions,
@@ -25,7 +26,10 @@ export function secConfig(ciks: readonly string[]): Result<SecConfig, HabitatErr
   const bad = ciks.filter((cik) => !/^\d{1,10}$/.test(cik));
   if (bad.length > 0) {
     const listed = bad.map((cik) => JSON.stringify(cik)).join(', ');
-    return err({ code: 'E_BAD_INPUT', message: `E_BAD_INPUT: not a CIK: ${listed}` });
+    return err({
+      code: 'E_BAD_INPUT',
+      message: `E_BAD_INPUT: not a CIK: ${listed}; a CIK is 1 to 10 digits, one per line.`,
+    });
   }
   return ok({ ciks: [...new Set(ciks.map((cik) => cik.padStart(10, '0')))] });
 }
@@ -73,7 +77,7 @@ function shapeError(message: string): HabitatError {
  * config order, each unit being the ten-digit CIK. A config built by `secConfig` holds only valid
  * CIKs; in any other config an entry that is not 1 to 10 digits names no URL.
  */
-export function planSec(config: SecConfig, fetched: readonly Fetched<SecParsed>[]): PlanItem[] {
+function planSec(config: SecConfig, fetched: readonly Fetched<SecParsed>[]): PlanItem[] {
   const items = new Map<string, PlanItem>();
   for (const raw of config.ciks) {
     if (!/^\d{1,10}$/.test(raw)) {
@@ -99,7 +103,7 @@ export function planSec(config: SecConfig, fetched: readonly Fetched<SecParsed>[
  * that is not an SEC file Habitat plans, for bytes that are not UTF-8, and for any shape error,
  * whose message names the path.
  */
-export function parseSec(planItem: PlanItem, bytes: Uint8Array): Result<SecParsed, HabitatError> {
+function parseSec(planItem: PlanItem, bytes: Uint8Array): Result<SecParsed, HabitatError> {
   const match = urlPattern.exec(planItem.url);
   if (match === null) {
     return err(shapeError(`not an SEC file URL: ${planItem.url}`));

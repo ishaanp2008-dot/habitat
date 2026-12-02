@@ -88,7 +88,7 @@ export interface SubmissionsPage {
 }
 
 /** The file name pattern of an older submissions page. */
-export const SUBMISSIONS_PAGE_NAME = /^CIK\d{10}-submissions-\d{3}\.json$/;
+const SUBMISSIONS_PAGE_NAME = /^CIK\d{10}-submissions-\d{3}\.json$/;
 
 type JsonObject = Readonly<Record<string, JsonExact>>;
 
