@@ -8,6 +8,7 @@ import { ECFR_IMPORT_IN_PROGRESS_DETAIL, type StoreReader } from '../contracts/s
 import { toHex } from '../core/hash.ts';
 import { err, ok, type Result } from '../core/result.ts';
 import { StatementCache } from './context.ts';
+import { chunkProblem, CURRENT_CONCEPTS, fullTextProblem } from './derived.ts';
 import { recordIdBytes, snapshotIdOf } from './identity.ts';
 import { manifestOf, publishedAt, snapshotFromRow } from './manifest.ts';
 import { createReader } from './reader.ts';
@@ -57,11 +58,7 @@ const copyStatements = [
 
 const finishStatements = `
   INSERT INTO chunk_fts (chunk_fts) VALUES ('rebuild');
-  INSERT INTO concept_fts (key, label, description)
-    SELECT key, label, description FROM concept c WHERE NOT EXISTS (
-      SELECT 1 FROM concept d WHERE d.key = c.key
-        AND (d.as_of > c.as_of OR (d.as_of = c.as_of AND d.id > c.id)))
-    ORDER BY key;
+  INSERT INTO concept_fts (key, label, description) ${CURRENT_CONCEPTS};
   INSERT INTO chunk_fts (chunk_fts) VALUES ('optimize');
   INSERT INTO concept_fts (concept_fts) VALUES ('optimize');
   PRAGMA journal_mode = DELETE;
@@ -101,7 +98,7 @@ function importInProgress(db: DatabaseSync): Result<boolean, HabitatError> {
  * with `E_STORE` when the file cannot be written or the `ecfr` source state's detail is not JSON.
  * The labels a read of the latest commit uses can still change through a later batch that adds no
  * records, which writes its label sets at that commit; rebuild the latest commit's file after such
- * a batch.
+ * a batch. `verifySnapshot` does not check labels, so it passes the file built before it too.
  */
 export function buildSnapshot(
   store: WorkingStore,
@@ -268,6 +265,10 @@ function recompute(db: DatabaseSync, path: string): Result<SnapshotId, HabitatEr
       invalid(`the file records published ${stored}, but its rows give ${String(published)}.`),
     );
   }
+  const derived = chunkProblem(db) ?? fullTextProblem(db);
+  if (derived !== undefined) {
+    return err(invalid(derived));
+  }
   if (basename(path) !== `${id}${SNAPSHOT_EXTENSION}`) {
     return err(invalid(`the file is named ${basename(path)}, not after its id ${id}.`));
   }
@@ -275,12 +276,16 @@ function recompute(db: DatabaseSync, path: string): Result<SnapshotId, HabitatEr
 }
 
 /**
- * Checks a snapshot file against its own content: every record row hashes to its id and is no
- * newer than the snapshot, the counts and the digest of those ids give the manifest stored in the
- * file, the manifest hashes to the stored snapshot id, the stored `published` date is the latest
- * known date of those rows, and the file is named by that id. Returns
- * the id; any mismatch fails with `E_SNAPSHOT_INVALID`, and a file that cannot be opened with
- * `E_STORE`.
+ * Checks a snapshot file against its own content, in this order: every record row hashes to its id
+ * and is no newer than the snapshot; the counts and the digest of those ids give the manifest
+ * stored in the file, and the manifest hashes to the stored snapshot id; the stored `published`
+ * date is the latest known date of those rows; the `chunk` rows are exactly what the chunker cuts
+ * from the passage rows (`chunkProblem`); `chunk_fts` and `concept_fts` index exactly the rows
+ * they cover, and `concept_fts` holds the current version of each concept (`fullTextProblem`);
+ * and the file is named by the id. Returns the id; any mismatch fails with `E_SNAPSHOT_INVALID`,
+ * and a file that cannot be opened with `E_STORE`. It does not check the fiscal labels
+ * (`label_set`, `period_label`), which the records alone do not determine, the chunk vectors,
+ * which depend on model weights, the source states, or which rowid each chunk has.
  */
 export function verifySnapshot(path: string): Result<SnapshotId, HabitatError> {
   const opened = openReadOnly(path);

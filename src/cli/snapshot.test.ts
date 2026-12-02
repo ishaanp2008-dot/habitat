@@ -1,5 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { dataPaths, openDataStore } from '../ingest/data-dir.ts';
@@ -112,6 +113,35 @@ describe('habitat snapshot', () => {
     expect(readdirSync(join(data(), 'snapshots'))).toEqual([`${id}.habitat`]);
     expect(await snapshot(['verify', path])).toEqual({ code: 0, out: `ok ${id}\n`, err: '' });
     expect(await snapshot(['build', '--seq', '1', '--data', data()])).toEqual(built);
+  });
+
+  it('verify exits 1 for a file whose chunks or full-text index were edited, naming the row', async () => {
+    await ingestFixtures();
+    const built = await snapshot(['build', '--data', data()]);
+    const path = /file (.+)\n/.exec(built.out)?.[1] ?? '';
+    const edits = {
+      chunk: "UPDATE chunk SET text = 'Edited text.' WHERE rowid = 2",
+      index: `INSERT INTO chunk_fts (chunk_fts, rowid, heading, text)
+              SELECT 'delete', rowid, heading, text FROM chunk WHERE rowid = 2`,
+    };
+    const results: Record<string, string> = {};
+    for (const [name, sql] of Object.entries(edits)) {
+      const copy = join(dir.path, name, basename(path));
+      mkdirSync(join(dir.path, name));
+      copyFileSync(path, copy);
+      const db = new DatabaseSync(copy);
+      db.exec(sql);
+      db.close();
+      const result = await snapshot(['verify', copy]);
+      expect(result.code).toBe(1);
+      results[name] = result.err;
+    }
+    expect(results.chunk).toMatch(
+      /^habitat: E_SNAPSHOT_INVALID: the chunk row 2 is not chunk \d+ of passage [0-9a-f]{64} as the chunker cuts it\.\n$/,
+    );
+    expect(results.index).toBe(
+      'habitat: E_SNAPSHOT_INVALID: the chunk_fts index does not hold exactly the terms of chunk row 2.\n',
+    );
   });
 
   it('verify exits 1 for a file renamed away from its id, a file that is not SQLite and a missing file', async () => {

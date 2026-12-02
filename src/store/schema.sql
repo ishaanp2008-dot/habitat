@@ -115,11 +115,19 @@ CREATE TABLE snapshot (
   published TEXT
 ) WITHOUT ROWID, STRICT;
 
--- Derived tables. Pure functions of the record tables; never part of an id.
+-- Derived tables, never part of an id. Chunks (all but the rowid each one has) and the two
+-- full-text indexes are functions of the record rows and of code (the chunker, the tokenizer), and
+-- verifySnapshot recomputes them. Fiscal labels are not functions of the record rows alone, and
+-- verifySnapshot does not check them.
 
--- Fiscal labels computed from slot dates, kept per commit so that every snapshot reads its own.
+-- Fiscal labels, kept per commit so that every snapshot reads its own. Each set is computed at
+-- ingest from the company files its batch normalized: the newest copy of each file, which can lack
+-- a slot that an earlier copy added and the records still hold.
 -- label_set lists each (entity, seq) at which the entity's whole set of labels was written; a read
--- of snapshot n uses, per entity, the set with the greatest seq <= n. A set may be empty.
+-- of snapshot n uses, per entity, the set with the greatest seq <= n. A set may be empty. A batch
+-- that adds no record writes its sets at the latest commit, so they change what a read of that
+-- commit sees, and a file built from that commit before the batch keeps the old labels until it is
+-- rebuilt.
 CREATE TABLE label_set (
   entity TEXT NOT NULL,
   seq INTEGER NOT NULL CHECK (seq >= 1),
@@ -153,7 +161,8 @@ CREATE TABLE chunk (
   UNIQUE (passage, n)
 ) STRICT;
 
--- Full-text index over chunk, kept in step by the writer (rowid = chunk.rowid).
+-- Full-text index over chunk, kept in step by the writer (rowid = chunk.rowid). The check in
+-- src/store/derived.ts builds an index with the same columns and tokenizer to compare it with.
 CREATE VIRTUAL TABLE chunk_fts USING fts5 (
   heading,
   text,
@@ -167,7 +176,8 @@ CREATE VIRTUAL TABLE chunk_fts_vocab USING fts5vocab (chunk_fts, 'row');
 
 -- Full-text index over concepts: exactly one row per concept key, holding the current version
 -- (greatest (as_of, id)) among the concept rows of this database. The writer replaces a key's row
--- when a commit brings a newer version.
+-- when a commit brings a newer version. src/store/derived.ts declares the same columns and
+-- tokenizer to check it.
 CREATE VIRTUAL TABLE concept_fts USING fts5 (
   key UNINDEXED,
   label,

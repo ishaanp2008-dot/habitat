@@ -26,6 +26,7 @@ import type {
   ManifestVersions,
 } from '../contracts/store.ts';
 import type { Result } from '../core/result.ts';
+import { chunkParagraphs } from '../text/chunk.ts';
 import { recordIdOf } from './identity.ts';
 import { openStore, type WorkingStore } from './working.ts';
 
@@ -146,6 +147,25 @@ export function passage(
 
 /** A tagged passage draft. */
 export const passageDraft = (record: PassageDraft): Draft => ({ kind: 'passage', record });
+
+/**
+ * The chunk drafts the eCFR adapter emits for a passage: its paragraphs (its text split at `\n`)
+ * cut by `chunkParagraphs`, numbered from 0, each with the passage's heading. None for a tombstone
+ * or an empty text.
+ */
+export function chunksOf(record: PassageDraft): ChunkDraft[] {
+  if (record.removed || record.text === '') {
+    return [];
+  }
+  const id = recordIdOf(passageDraft(record));
+  return chunkParagraphs(record.text.split('\n')).map((cut, n) => ({
+    passage: id,
+    n,
+    heading: record.heading,
+    text: cut.text,
+    tokens: cut.tokens,
+  }));
+}
 
 /** A commit batch from `sec` (unless overridden) with normalizer version 1. */
 export function batch(

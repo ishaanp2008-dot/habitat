@@ -135,6 +135,45 @@ describe('openServed', () => {
     }
   });
 
+  it.each([
+    [
+      'chunk',
+      "UPDATE chunk SET text = 'Edited text.' WHERE rowid = 1",
+      'the chunk row 1 is not chunk 0 of passage [0-9a-f]{64} as the chunker cuts it',
+    ],
+    [
+      'chunk_fts',
+      `INSERT INTO chunk_fts (chunk_fts, rowid, heading, text)
+       SELECT 'delete', rowid, heading, text FROM chunk WHERE rowid = 1`,
+      'the chunk_fts index does not hold exactly the terms of chunk row 1',
+    ],
+  ])(
+    'refuses a copy whose %s table was edited, and so do serve and mcp',
+    async (name, sql, why) => {
+      const folder = join(demo.dir, `tampered-${name}`);
+      mkdirSync(folder, { recursive: true });
+      const copy = join(folder, basename(demo.path));
+      copyFileSync(demo.path, copy);
+      chmodSync(copy, 0o644);
+      const db = new DatabaseSync(copy);
+      db.exec(sql);
+      db.close();
+      const message = `E_SNAPSHOT_INVALID: ${why}\\.`;
+
+      const refused = await openServed(copy, {});
+      expect(refused.ok ? undefined : refused.error.message).toMatch(new RegExp(`^${message}$`));
+      for (const args of [
+        ['serve', '--snapshot', copy, '--port', '0'],
+        ['mcp', '--snapshot', copy],
+      ]) {
+        const io = memoryIo(repoRoot, {});
+        expect(await run(args, io)).toBe(1);
+        expect(io.err()).toMatch(new RegExp(`^habitat: ${message}\\n$`));
+        expect(io.out()).toBe('');
+      }
+    },
+  );
+
   it('never loads the model for a snapshot that holds no vectors of it', async () => {
     const asked: string[] = [];
     const result = await statusOf(demo.path, {

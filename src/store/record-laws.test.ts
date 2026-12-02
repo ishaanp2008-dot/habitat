@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { IsoDate } from '../contracts/ids.ts';
-import type { PassageDraft } from '../contracts/records.ts';
+import type { Draft, PassageDraft } from '../contracts/records.ts';
 import type { StoreReader } from '../contracts/store.ts';
 import {
   conceptDraft,
@@ -18,6 +18,7 @@ import {
 import { buildSnapshot, openSnapshot, verifySnapshot } from './snapshot.ts';
 import {
   batch,
+  chunksOf,
   company,
   concept,
   memoryStore,
@@ -149,10 +150,13 @@ describe('law: snapshot files', () => {
         fc.nat(),
         (first, second, pick) => {
           const s = store();
-          const firstDrafts = [...slotDrafts, conceptDraft, ...first.flat()];
-          unwrap(s.commit(batch(firstDrafts, { labels: [labels] })));
+          const commit = (drafts: readonly Draft[]) => {
+            const chunks = drafts.flatMap((d) => (d.kind === 'passage' ? chunksOf(d.record) : []));
+            unwrap(s.commit(batch(drafts, { labels: [labels], chunks })));
+          };
+          commit([...slotDrafts, conceptDraft, ...first.flat()]);
           const seq = s.latestSeq();
-          unwrap(s.commit(batch([...slotDrafts, ...second.flat()], { labels: [labels] })));
+          commit([...slotDrafts, ...second.flat()]);
           const dir = tempDir();
           cleanups.push(dir.remove);
           const built = unwrap(buildSnapshot(s, seq, dir.path));

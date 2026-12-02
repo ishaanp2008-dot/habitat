@@ -9,6 +9,7 @@ import { recordIdOf } from './identity.ts';
 import { buildSnapshot, openSnapshot, verifySnapshot, type SnapshotFile } from './snapshot.ts';
 import {
   batch,
+  chunksOf,
   company,
   concept,
   fact,
@@ -51,14 +52,6 @@ const later = passage(
   '2021-01-02',
   'Lenders verify income and assets.',
 );
-const chunk = (p: typeof text) => ({
-  passage: recordIdOf(passageDraft(p)),
-  n: 0,
-  heading: p.heading,
-  text: p.text,
-  tokens: 5,
-});
-
 const member: Draft = {
   kind: 'coverage',
   record: {
@@ -88,9 +81,9 @@ function twoCommits(): WorkingStore {
     },
   ];
   const first = [...fact(fy, '100', filing(1, '2024-02-01')), passageDraft(text), member];
-  unwrap(s.commit(batch(first, { labels, chunks: [chunk(text)] })));
+  unwrap(s.commit(batch(first, { labels, chunks: chunksOf(text) })));
   const second = [...fact(fy, '120', filing(2, '2024-05-01')), passageDraft(later)];
-  unwrap(s.commit(batch(second, { chunks: [chunk(later)] })));
+  unwrap(s.commit(batch(second, { chunks: chunksOf(later) })));
   return s;
 }
 

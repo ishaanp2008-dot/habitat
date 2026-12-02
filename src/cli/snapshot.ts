@@ -32,8 +32,9 @@ build    Writes commit <n> of the working store (the latest by default) to
          <data>/snapshots/<id>.habitat, a read-only file named by its snapshot id, and
          prints the id, the path and the size.
 verify   Recomputes every record id, the digest, the manifest and the snapshot id of a
-         file and checks them against the file and its name. Exits 0 when they match
-         and 1 when they do not.
+         file, the text chunks of its passages and its two full-text indexes, and checks
+         them against the file and its name. Fiscal labels are not checked. Exits 0 when
+         they match and 1 when they do not.
 list     Lists the files in <data>/snapshots: id, commit, published date, records and
          size, oldest commit first.
 
