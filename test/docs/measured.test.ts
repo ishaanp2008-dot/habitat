@@ -8,13 +8,13 @@ import { renderFootprint, type FootprintResults } from '../../src/bench/measure/
 import { renderIndex, type IndexCounts } from '../../src/bench/measure/index-stats.ts';
 import { renderLatency, type LatencyResults } from '../../src/bench/measure/latency.ts';
 import { renderRetrieval, type MethodScores } from '../../src/bench/measure/retrieval.ts';
-import { NO_PAID_RUN_BLOCK } from '../../src/bench/report.ts';
-import { oneLine, prose, readRepoFile, section, tableRows } from './markdown.ts';
+import { numbersIn, oneLine, prose, readRepoFile, section, tableRows } from './markdown.ts';
 
-// The README's "Measured" section against the measurement records in bench/results. Each record is
-// rendered with the function its `habitat measure` command prints with, so the section must show
-// what that command printed for the committed record: a figure edited by hand, or a record
-// regenerated without updating the README, fails here.
+// The README's "Measured on the demo snapshot" section against the measurement records in
+// bench/results. Each record is rendered with the function its `habitat measure` command prints
+// with, so the section must show what that command printed for the committed record: a figure
+// edited by hand, or a record regenerated without updating the README, fails here. The benchmark
+// results have their own section, which results.test.ts holds to the committed run folder.
 
 interface IndexResults extends IndexCounts {
   readonly snapshotBytes: number;
@@ -55,16 +55,13 @@ const rendered = {
   retrieval: renderRetrieval(retrieval.results.methods, retrieval.results.denseMissing),
 };
 
-const measured = section(readRepoFile('README.md'), 'Measured');
+const measured = section(readRepoFile('README.md'), 'Measured on the demo snapshot');
 const machine = machineLine(latency.machine, latency.snapshot);
 
 const rowKey = (cells: readonly string[]): string => cells.join(' | ');
 const rowsOf = (text: string): string[] => tableRows(text).map(rowKey);
 
-const numberPattern = /\d+(?:,\d{3})*(?:\.\d+)?/g;
-const numbersIn = (text: string): string[] => text.match(numberPattern) ?? [];
-
-describe('the README Measured section', () => {
+describe('the README section of measurements on the demo snapshot', () => {
   it('shows only table rows the measure commands print for the committed records', () => {
     const printed = new Set(Object.values(rendered).flatMap(rowsOf));
     const shown = rowsOf(measured);
@@ -128,21 +125,8 @@ describe('the README Measured section', () => {
     }
   });
 
-  it('says that the agent benchmark has not been run against a paid model', () => {
-    expect(oneLine(measured)).toContain('It has not been run against a paid model.');
-    expect(oneLine(measured)).toContain(
-      'There are therefore no accuracy, cost or latency-per-task results',
-    );
-    expect(measured).toContain(NO_PAID_RUN_BLOCK.trim());
-  });
-});
-
-describe('docs/BENCHMARK.md', () => {
-  it('opens with the status of the benchmark', () => {
-    const status = section(readRepoFile('docs/BENCHMARK.md'), '1. Status');
-    expect(oneLine(status)).toContain(
-      '**Built, exercised end to end with a scripted model, not yet run against a paid model.**',
-    );
-    expect(oneLine(status)).toContain('There are no results.');
+  it('holds no benchmark result, which has its own section', () => {
+    expect(measured).not.toContain('| habitat |');
+    expect(oneLine(measured)).toContain('No model is called by any of them.');
   });
 });

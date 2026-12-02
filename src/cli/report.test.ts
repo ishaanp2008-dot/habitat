@@ -1,16 +1,17 @@
 import { createHash } from 'node:crypto';
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CLOSED_ARM } from '../agent/arms.ts';
 import type { PriceBook } from '../agent/cost.ts';
 import { ScriptedModel, scriptedSubmit, scriptedText } from '../agent/scripted.ts';
 import { parseRecords } from '../bench/records.ts';
-import { NO_PAID_RUN_BLOCK, renderReport, summarize } from '../bench/report.ts';
+import { NO_RECORDS_BLOCK, renderReport, summarize } from '../bench/report.ts';
 import { RUN_FILES, runBench } from '../bench/runner.ts';
 import { BENCH_CANARY, type RunConfig, type Task } from '../contracts/bench.ts';
 import type { Sha256Hex, SnapshotId } from '../contracts/ids.ts';
 import { run } from './main.ts';
+import { NO_RUNS_BLOCK } from './report.ts';
 import { memoryIo, scratchDir } from './testing.ts';
 
 // Synthetic tasks: the questions and gold values describe no real company.
@@ -83,7 +84,7 @@ afterEach(() => {
 
 // A dry run in the closed arm: the scripted model answers the number task and gives up on the
 // other one.
-async function dryRun(): Promise<void> {
+async function dryRun(outDir = runDir): Promise<void> {
   let now = 0;
   const result = await runBench({
     config,
@@ -97,24 +98,56 @@ async function dryRun(): Promise<void> {
       ),
     prices,
     clock: { nowMs: () => (now += 1) },
-    outDir: runDir,
+    outDir,
     concurrency: 1,
   });
   expect(result.ok).toBe(true);
 }
 
-async function report(args: readonly string[]) {
+async function habitat(args: readonly string[]) {
   const io = memoryIo(dir.path);
-  const code = await run(['report', ...args], io);
+  const code = await run(args, io);
   return { code, out: io.out(), err: io.err() };
 }
 
+const report = (args: readonly string[]) => habitat(['report', ...args]);
+
 describe('habitat report', () => {
-  it('prints the no-run block without --run, and for a run with no records yet', async () => {
-    expect(await report([])).toEqual({ code: 0, out: NO_PAID_RUN_BLOCK, err: '' });
+  it('says there is no run when no folder under bench/results holds one', async () => {
+    expect(await report([])).toEqual({ code: 0, out: NO_RUNS_BLOCK, err: '' });
+    expect(NO_RUNS_BLOCK).toBe(
+      'No run folder under bench/results holds a run.json, so there is nothing to report.\n',
+    );
+    mkdirSync(join(dir.path, 'bench', 'results', 'empty'), { recursive: true });
+    writeFileSync(join(dir.path, 'bench', 'results', 'index.json'), '{}');
+    expect(await report([])).toEqual({ code: 0, out: NO_RUNS_BLOCK, err: '' });
+  });
+
+  it('reports every run under bench/results in name order, each under its folder name', async () => {
+    const results = join(dir.path, 'bench', 'results');
+    await dryRun(join(results, 'b-run'));
+    await dryRun(join(results, 'a-run'));
+    const single = (await report(['--run', join(results, 'a-run')])).out;
+    const all = await report([]);
+    expect(all).toEqual({
+      code: 0,
+      out: `## bench/results/a-run\n\n${single}\n## bench/results/b-run\n\n${single}`,
+      err: '',
+    });
+    expect((await report([])).out).toBe(all.out);
+    const detailed = await report(['--detail']);
+    expect(detailed.out.match(/^### Cost$/gm)).toHaveLength(2);
+  });
+
+  it('prints the no-records block for a run with no records yet', async () => {
     mkdirSync(runDir);
     writeFileSync(join(runDir, RUN_FILES.config), JSON.stringify(config));
-    expect(await report(['--run', 'run'])).toEqual({ code: 0, out: NO_PAID_RUN_BLOCK, err: '' });
+    expect(await report(['--run', 'run'])).toEqual({ code: 0, out: NO_RECORDS_BLOCK, err: '' });
+    expect(await report(['--run', 'run', '--detail'])).toEqual({
+      code: 0,
+      out: NO_RECORDS_BLOCK,
+      err: '',
+    });
   });
 
   it('prints the table of a dry run from its folder, labelled as a dry run', async () => {
@@ -127,7 +160,53 @@ describe('habitat report', () => {
     const printed = await report(['--run', runDir]);
     expect(printed).toEqual({ code: 0, out: expected, err: '' });
     expect(printed.out).toMatch(/^Dry run with a scripted model/);
-    expect(printed.out).toContain('| closed | 4 |');
+    expect(printed.out).toContain('| closed | 4 | 100.0% (2 of 2; all tasks agree) | 2 | 0 |');
+  });
+
+  it('adds the detailed sections with --detail, reading the transcripts when there are any', async () => {
+    await dryRun();
+    const short = (await report(['--run', runDir])).out;
+    const detailed = await report(['--run', runDir, '--detail']);
+    expect(detailed.code).toBe(0);
+    expect(detailed.out.startsWith(`${short}\n### Outcomes by kind\n`)).toBe(true);
+    expect(detailed.out).toContain('| syn-a | lookup | correct | 2 of 2 |');
+    expect(detailed.out).toContain(
+      'Read from the last transcript of each counted trial: 4 of 4 trials have one.',
+    );
+    expect(detailed.out).toContain('| Arm | Estimated cost | Token cost |');
+    rmSync(join(runDir, RUN_FILES.transcripts), { recursive: true });
+    expect((await report(['--run', runDir, '--detail'])).out).toContain(
+      'This run folder has no transcripts folder, so tool errors and fetched hosts are not counted.',
+    );
+  });
+
+  it('reads the fee from --prices, and refuses --prices without --detail or a bad table', async () => {
+    await dryRun();
+    const table = join(dir.path, 'prices.json');
+    writeFileSync(table, JSON.stringify({ ...prices, webSearchPerThousandMicroUsd: 5_000_000 }));
+    expect((await report(['--run', runDir, '--detail', '--prices', 'prices.json'])).out).toContain(
+      'their fee is $5.00 per 1,000 searches, from the price table dated 2026-12-01.',
+    );
+    expect(await report(['--run', runDir, '--prices', 'prices.json'])).toEqual({
+      code: 2,
+      out: '',
+      err: 'habitat: E_BAD_INPUT: --prices is used only with --detail; run habitat report --help.\n',
+    });
+    writeFileSync(table, '{');
+    const broken = await report(['--run', runDir, '--detail', '--prices', table]);
+    expect(broken.code).toBe(1);
+    expect(broken.err).toMatch(/^habitat: E_BAD_INPUT: .*prices\.json: not valid JSON/);
+  });
+
+  it('refuses a transcript line that is not a transcript event', async () => {
+    await dryRun();
+    const name = 'syn-a.closed.1.1.jsonl';
+    appendFileSync(join(runDir, RUN_FILES.transcripts, name), 'not json\n');
+    const printed = await report(['--run', runDir, '--detail']);
+    expect(printed.code).toBe(1);
+    expect(printed.err).toMatch(
+      /^habitat: E_BAD_INPUT: .*transcripts: transcript .* line \d+ is not a transcript event\n$/,
+    );
   });
 
   it('ignores a torn last records line and leaves the file as it was', async () => {
@@ -178,10 +257,33 @@ describe('habitat report', () => {
   });
 
   it('prints its help, and is a usage error for an unknown option or an argument', async () => {
-    expect((await report(['--help'])).out).toMatch(/^Usage: habitat report \[--run <dir>\]/);
+    const help = (await report(['--help'])).out;
+    expect(help).toMatch(/^Usage: habitat report \[--run <dir>\] \[--detail\] \[--prices <file>\]/);
+    expect(help).toContain('--detail adds outcomes by kind and by task');
     expect(await report(['--json'])).toMatchObject({ code: 2 });
     expect((await report(['extra'])).err).toBe(
       "habitat: E_BAD_INPUT: unexpected argument 'extra'; run habitat report --help.\n",
     );
+  });
+});
+
+describe('habitat bench report', () => {
+  it('prints what habitat report prints for the same folder and flags', async () => {
+    await dryRun();
+    for (const flags of [[], ['--detail']]) {
+      const direct = await report(['--run', runDir, ...flags]);
+      expect(await habitat(['bench', 'report', '--run', runDir, ...flags])).toEqual(direct);
+    }
+  });
+
+  it('requires --run, and prints its help', async () => {
+    expect(await habitat(['bench', 'report'])).toEqual({
+      code: 2,
+      out: '',
+      err: 'habitat: E_BAD_INPUT: --run <dir> is required; run habitat bench report --help.\n',
+    });
+    const help = (await habitat(['bench', 'report', '--help'])).out;
+    expect(help).toMatch(/^Usage: habitat bench report --run <dir> \[--detail\]/);
+    expect(help).toContain('--detail adds outcomes by kind and by task');
   });
 });

@@ -95,3 +95,27 @@ export function prose(text: string): string {
     .join('\n')
     .replace(/`[^`\n]+`/g, ' ');
 }
+
+const numberPattern = /\d+(?:,\d{3})*(?:\.\d+)?/g;
+
+/** Every number written in `text`, as written: digits, with thousands separators and decimals. */
+export function numbersIn(text: string): string[] {
+  return text.match(numberPattern) ?? [];
+}
+
+const quotedBlockPattern =
+  /<!-- prettier-ignore-start -->\n\n([\s\S]*?)<!-- prettier-ignore-end -->/g;
+
+/**
+ * The blocks of command output a document quotes as Markdown, in order: the text between a
+ * `prettier-ignore-start` comment and the next `prettier-ignore-end`, which the formatter leaves
+ * as the command printed it.
+ */
+export function quotedBlocks(text: string): string[] {
+  return [...text.matchAll(quotedBlockPattern)].map((match) => match[1] ?? '');
+}
+
+/** A document with its quoted blocks removed. */
+export function withoutQuotedBlocks(text: string): string {
+  return text.replace(quotedBlockPattern, '');
+}

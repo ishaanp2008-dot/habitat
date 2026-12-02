@@ -239,7 +239,9 @@ describe('a dry run end to end', () => {
     ]);
     const report = renderReport(summary ?? null);
     expect(report).toContain('Dry run with a scripted model');
-    expect(report).toContain('| habitat | 6 | 100.0% (100.0% to 100.0%) | 2 of 2 | 0 | 0 |');
+    expect(report).toContain(
+      '| habitat | 6 | 100.0% (4 of 4; all tasks agree) | 4 | 0 | 0 | 0 | 0 | 2 of 2 |',
+    );
     expect(summary?.contrast?.accuracyDifference.estimate).toBe(1);
     // A dry run's contrast is computed but never printed.
     expect(report).not.toContain('Habitat minus browse');

@@ -1,12 +1,16 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Task } from '../contracts/bench.ts';
 import type { HabitatError } from '../contracts/errors.ts';
+import { loadPriceBook } from '../agent/cost.ts';
 import { parseTaskFile as parseTaskSet } from '../bench/tasks/task-set.ts';
 import { err, ok, type Result } from '../core/result.ts';
 import { parseRecords } from '../bench/records.ts';
 import { renderReport, summarize } from '../bench/report.ts';
+import { detailOf, renderDetail } from '../bench/report-detail.ts';
+import { readTranscriptFiles } from '../bench/report-transcripts.ts';
 import { RUN_FILES, runConfigSchema } from '../bench/runner.ts';
 import {
   EXIT_OK,
@@ -18,19 +22,62 @@ import {
   type Command,
 } from './command.ts';
 
-const usage = `Usage: habitat report [--run <dir>]
+/** The repository's price table, which `--prices` replaces. */
+const DEFAULT_PRICES = fileURLToPath(new URL('../../bench/prices.json', import.meta.url));
 
-Prints the benchmark results block for the README. With --run, it is the table of the
-run in <dir>: its run.json, the task file run.json names (resolved against the working
-directory, and checked against the sha256 run.json holds) and its records.jsonl. Only
-tasks with every arm and trial recorded are counted, and a dry run is labelled as one.
-Without --run, or when the run has no records yet, it is the fixed "No paid run yet"
-block. It reads the run folder and writes nothing.
+/** Where `habitat report` looks for run folders without `--run`, from the working directory. */
+export const RESULTS_DIR = 'bench/results';
+
+/** What `habitat report` prints when no folder under `RESULTS_DIR` holds a run. */
+export const NO_RUNS_BLOCK =
+  `No run folder under ${RESULTS_DIR} holds a ${RUN_FILES.config}, so there is nothing to ` +
+  'report.\n';
+
+/** The part of the help that `habitat report` and `habitat bench report` share. */
+export const REPORT_HELP = `The default block is short: one row per arm with accuracy and its interval, the
+outcomes on answerable tasks as counts (correct, wrong, abstained, no submission, limit
+or error), abstentions on unanswerable tasks, cost, tokens and time; then Habitat minus
+browse and Habitat minus closed accuracy, and browse cost over Habitat cost. Only tasks
+with every arm and trial recorded are counted, and a dry run is labelled as one.
+
+--detail adds outcomes by kind and by task, a control for answers known from memory,
+citations of SEC accessions, tool calls, tool errors and fetched hosts read from the
+transcripts, and cost split into token cost and web search fees.
+
+It reads the run folder (run.json; the task file run.json names, resolved against the
+working directory and checked against the sha256 run.json holds; records.jsonl; and for
+--detail, transcripts/) and writes nothing. The same folder and flags always print the
+same bytes.`;
+
+const usage = `Usage: habitat report [--run <dir>] [--detail] [--prices <file>]
+
+Prints the benchmark results of a run folder as Markdown. Without --run, it reports
+every folder under ${RESULTS_DIR} that holds a run.json, in name order, and says so
+when there is none.
+
+${REPORT_HELP}
 
 Options:
-  --run <dir>  A run folder written by habitat bench run.
-  -h, --help   Show this message.
+  --run <dir>      A run folder written by habitat bench run.
+  --detail         Add the detailed sections.
+  --prices <file>  Price table for the web search fee in --detail (default
+                   bench/prices.json).
+  -h, --help       Show this message.
 `;
+
+/** The flags `habitat report` and `habitat bench report` accept. */
+export const REPORT_FLAGS = {
+  run: { type: 'string' },
+  detail: { type: 'boolean' },
+  prices: { type: 'string' },
+  help: { type: 'boolean', short: 'h' },
+} as const;
+
+/** How a run folder is reported. `prices` is the price table `--detail` reads. */
+export interface ReportRunOptions {
+  readonly detail: boolean;
+  readonly prices?: string;
+}
 
 function bad(message: string): HabitatError {
   return { code: 'E_BAD_INPUT', message: `E_BAD_INPUT: ${message}` };
@@ -53,12 +100,18 @@ function parseTaskFile(text: string, path: string): Result<Task[], HabitatError>
 }
 
 /**
- * The results block of the run in `dir`, as `habitat report --run` prints it. Reads only: a torn
- * last records line is ignored, not cut off. Fails with `E_BAD_INPUT` when `run.json` is missing
+ * The results block of the run in `dir`, as `habitat report --run` prints it, followed by the
+ * detailed sections when `options.detail` is set. Reads only: a torn last line of records.jsonl
+ * or of a transcript is ignored, not cut off. Fails with `E_BAD_INPUT` when `run.json` is missing
  * or malformed, the task file is missing, changed since the run (its sha256 differs) or
- * malformed, or a records line is not a trial record.
+ * malformed, a records line is not a trial record, or, with `detail`, the price table cannot be
+ * read or a transcript line is not a transcript event.
  */
-export function reportRun(io: Pick<CliIo, 'cwd'>, dir: string): Result<string, HabitatError> {
+export function reportRun(
+  io: Pick<CliIo, 'cwd'>,
+  dir: string,
+  options: ReportRunOptions = { detail: false },
+): Result<string, HabitatError> {
   const configPath = join(dir, RUN_FILES.config);
   const configText = readText(configPath, 'run.json');
   if (!configText.ok) {
@@ -100,20 +153,100 @@ export function reportRun(io: Pick<CliIo, 'cwd'>, dir: string): Result<string, H
     return err(bad(`${recordsPath}: ${reason}`));
   }
   const { arms, trials, seed, dryRun } = config.data;
-  return ok(renderReport(summarize(records, tasks.value, { arms, trials, seed, dryRun })));
+  const plan = { arms, trials, seed, dryRun };
+  const block = renderReport(summarize(records, tasks.value, plan));
+  if (!options.detail || records.length === 0) {
+    return ok(block);
+  }
+  const prices = loadPriceBook(options.prices ?? DEFAULT_PRICES);
+  if (!prices.ok) {
+    return err(bad(prices.error.message));
+  }
+  let detail;
+  try {
+    detail = detailOf(records, tasks.value, plan, {
+      webSearchPerThousandMicroUsd: prices.value.webSearchPerThousandMicroUsd,
+      pricesAsOf: prices.value.asOf,
+      transcripts: readTranscriptFiles(dir),
+    });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    return err(bad(`${join(dir, RUN_FILES.transcripts)}: ${reason}`));
+  }
+  return ok(detail === null ? block : `${block}\n${renderDetail(detail)}`);
 }
 
-/** `habitat report`: print the README results block of a benchmark run, or the no-run block. */
+/**
+ * The results of every folder under `RESULTS_DIR` (from the working directory) that holds a
+ * run.json, in name order, each under a heading naming the folder; `NO_RUNS_BLOCK` when there is
+ * none. Fails as `reportRun` fails, for the first folder that cannot be reported.
+ */
+export function reportResults(
+  io: Pick<CliIo, 'cwd'>,
+  options: ReportRunOptions = { detail: false },
+): Result<string, HabitatError> {
+  const root = resolvePath(io, RESULTS_DIR);
+  const names = existsSync(root)
+    ? readdirSync(root)
+        .filter((name) => {
+          const path = join(root, name);
+          return statSync(path).isDirectory() && existsSync(join(path, RUN_FILES.config));
+        })
+        .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    : [];
+  if (names.length === 0) {
+    return ok(NO_RUNS_BLOCK);
+  }
+  const blocks: string[] = [];
+  for (const name of names) {
+    const block = reportRun(io, join(root, name), options);
+    if (!block.ok) {
+      return block;
+    }
+    blocks.push(`## ${RESULTS_DIR}/${name}\n\n${block.value}`);
+  }
+  return ok(blocks.join('\n'));
+}
+
+/**
+ * Prints the report the parsed flags ask for and returns the exit code: the run in `--run`, or,
+ * when `allowNoRun` is set, every run under `RESULTS_DIR`. Shared by `habitat report` and
+ * `habitat bench report`, whose name `command` is.
+ */
+export function printReport(
+  values: { readonly run?: string; readonly detail?: boolean; readonly prices?: string },
+  io: CliIo,
+  command: string,
+  allowNoRun: boolean,
+): number {
+  if (values.run === undefined && !allowNoRun) {
+    return reportUsage(io, command, '--run <dir> is required');
+  }
+  if (values.prices !== undefined && values.detail !== true) {
+    return reportUsage(io, command, '--prices is used only with --detail');
+  }
+  const options: ReportRunOptions = {
+    detail: values.detail === true,
+    ...(values.prices === undefined ? {} : { prices: resolvePath(io, values.prices) }),
+  };
+  const block =
+    values.run === undefined
+      ? reportResults(io, options)
+      : reportRun(io, resolvePath(io, values.run), options);
+  if (!block.ok) {
+    return reportError(io, block.error);
+  }
+  io.stdout(block.value);
+  return EXIT_OK;
+}
+
+/** `habitat report`: print the results of a benchmark run, or of every run under bench/results. */
 export const reportCommand: Command = {
   name: 'report',
-  summary: 'Print the benchmark results block for the README.',
+  summary: 'Print the benchmark results of a run folder, or of every run under bench/results.',
   usage,
   run(argv, io) {
-    const parsed = parseFlags({
-      args: [...argv],
-      options: { run: { type: 'string' }, help: { type: 'boolean', short: 'h' } },
-      allowPositionals: false,
-    });
+    const parsed = parseFlags({ args: [...argv], options: REPORT_FLAGS, allowPositionals: false });
     if (!parsed.ok) {
       return Promise.resolve(reportUsage(io, 'report', parsed.error));
     }
@@ -122,15 +255,6 @@ export const reportCommand: Command = {
       io.stdout(usage);
       return Promise.resolve(EXIT_OK);
     }
-    if (values.run === undefined) {
-      io.stdout(renderReport(null));
-      return Promise.resolve(EXIT_OK);
-    }
-    const block = reportRun(io, resolvePath(io, values.run));
-    if (!block.ok) {
-      return Promise.resolve(reportError(io, block.error));
-    }
-    io.stdout(block.value);
-    return Promise.resolve(EXIT_OK);
+    return Promise.resolve(printReport(values, io, 'report', true));
   },
 };
