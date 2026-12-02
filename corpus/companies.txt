@@ -1,0 +1,84 @@
+# The demo corpus: 41 large US filers that report on forms 10-K and 10-Q, plus the two
+# companies the test fixtures are cut from. One CIK per line.
+# Apple
+320193
+# Microsoft
+789019
+# Amazon
+1018724
+# Alphabet
+1652044
+# Meta Platforms
+1326801
+# NVIDIA
+1045810
+# Tesla
+1318605
+# Berkshire Hathaway
+1067983
+# JPMorgan Chase
+19617
+# Johnson & Johnson
+200406
+# Visa
+1403161
+# Procter & Gamble
+80424
+# Exxon Mobil
+34088
+# Walmart
+104169
+# Home Depot
+354950
+# Coca-Cola
+21344
+# PepsiCo
+77476
+# Intel
+50863
+# Cisco Systems
+858877
+# Oracle
+1341439
+# Netflix
+1065280
+# Adobe
+796343
+# Salesforce
+1108524
+# Costco Wholesale
+909832
+# McDonald's
+63908
+# Nike
+320187
+# Boeing
+12927
+# Caterpillar
+18230
+# 3M
+66740
+# IBM
+51143
+# Walt Disney
+1744489
+# Verizon
+732712
+# AT&T
+732717
+# Pfizer
+78003
+# Merck
+310158
+# Chevron
+93410
+# Advanced Micro Devices
+2488
+# Qualcomm
+804328
+# Starbucks
+829224
+# Target
+27419
+# Tootsie Roll Industries
+98677
