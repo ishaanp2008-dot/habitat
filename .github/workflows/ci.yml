@@ -58,6 +58,23 @@ jobs:
           server=$!
           trap 'kill "$server" 2> /dev/null || true' EXIT
           node docker/smoke.mjs --url http://127.0.0.1:8787 --attempts 30
+      # The scripted dry run of the committed task set (no network, no key), then each free
+      # measurement with small counts. Records go to the runner's temporary folder, so the
+      # committed bench/results files are never rewritten here.
+      - name: benchmark dry run and quick measurements over the demo snapshot
+        shell: bash
+        env:
+          ANTHROPIC_API_KEY: disabled
+        run: |
+          set -euo pipefail
+          trap 'echo "::error::failed with exit $?: $BASH_COMMAND"' ERR
+          set -- "$RUNNER_TEMP"/habitat-demo/snapshots/*.habitat
+          node src/cli/main.ts bench run --tasks bench/tasks/dev.json --snapshot "$1" --dry --out "$RUNNER_TEMP/bench-dry"
+          node src/cli/main.ts bench report --run "$RUNNER_TEMP/bench-dry"
+          node src/cli/main.ts measure latency --snapshot "$1" --per-kind 2 --warm-passes 1 --out "$RUNNER_TEMP/measure/latency.json"
+          node src/cli/main.ts measure footprint --snapshot "$1" --blobs test/fixtures/sec/blobs --questions 2 --out "$RUNNER_TEMP/measure/footprint.json"
+          node src/cli/main.ts measure index --data "$RUNNER_TEMP/habitat-demo" --out "$RUNNER_TEMP/measure/index.json"
+          node src/cli/main.ts measure retrieval --snapshot "$1" --sentences 1 --out "$RUNNER_TEMP/measure/retrieval.json"
 
   docker:
     name: docker (build, smoke test, no outbound network)
