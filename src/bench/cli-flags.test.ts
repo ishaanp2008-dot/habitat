@@ -10,6 +10,7 @@ describe('benchmark command flags', () => {
     for (const bad of ['0', '-1', '0.0000001', '$5', 'five', '']) {
       expect(budgetMicroUsd(bad).ok).toBe(false);
     }
+    expect(budgetMicroUsd('-1')).toEqual(err('--budget must be more than zero, got -1'));
   });
 
   it('reads whole numbers with a floor and a default', () => {

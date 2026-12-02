@@ -1,9 +1,9 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { Command } from './command.ts';
-import { run, usageText } from './main.ts';
+import { onStdoutError, run, usageText } from './main.ts';
 import { commands, findCommand } from './registry.ts';
 import { memoryIo } from './testing.ts';
 
@@ -40,6 +40,53 @@ describe('habitat CLI in a child process', () => {
       stdout: '',
       stderr: 'habitat: E_BAD_INPUT: unknown command: serve-nothing; run habitat --help.\n',
     });
+  });
+
+  // The pipe is closed before the child has started, so its first write fails with EPIPE on
+  // every platform, as when `habitat help | head -1` stops reading.
+  it.each([[['help']], [['--version']]])(
+    '%j exits 0 with nothing on stderr when the reader has closed stdout',
+    async (args) => {
+      const child = spawn(process.execPath, [mainPath, ...args], {
+        cwd: repoRoot,
+        env: {},
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      child.stdout.destroy();
+      let stderr = '';
+      child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+        stderr += chunk;
+      });
+      const status = await new Promise<number | null>((resolve) => {
+        child.on('close', resolve);
+      });
+      expect({ status, stderr }).toEqual({ status: 0, stderr: '' });
+    },
+    30_000,
+  );
+});
+
+describe('onStdoutError', () => {
+  function errno(code: string): Error {
+    return Object.assign(new Error(`${code}: write`), { code });
+  }
+
+  it('ends the process with status 0 when the reader closed the pipe', () => {
+    const codes: number[] = [];
+    onStdoutError(errno('EPIPE'), (code) => codes.push(code));
+    expect(codes).toEqual([0]);
+  });
+
+  it('throws any other write error again and does not exit', () => {
+    const codes: number[] = [];
+    const failure = errno('ENOSPC');
+    expect(() => {
+      onStdoutError(failure, (code) => codes.push(code));
+    }).toThrow(failure);
+    expect(() => {
+      onStdoutError(new Error('no code'), (code) => codes.push(code));
+    }).toThrow('no code');
+    expect(codes).toEqual([]);
   });
 });
 

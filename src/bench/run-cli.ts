@@ -3,15 +3,21 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ok } from '../core/result.ts';
+import type { ArmName } from '../contracts/bench.ts';
+import type { HabitatError } from '../contracts/errors.ts';
+import { ok, type Result } from '../core/result.ts';
 import {
   createAnthropicModel,
   PROTOCOL_MAX_RETRIES,
   PROTOCOL_TIMEOUT_MS,
 } from '../agent/anthropic.ts';
-import { loadPriceBook, pricesFor } from '../agent/cost.ts';
+import { browseArm, CLOSED_ARM, habitatArm, type ArmDefinition } from '../agent/arms.ts';
+import { loadPriceBook, pricesFor, RefusingGuard, type TieredModelPrices } from '../agent/cost.ts';
+import { runTrial } from '../agent/loop.ts';
 import { McpToolProvider } from '../agent/mcp-provider.ts';
 import type { MonotonicClock } from '../agent/model.ts';
+import { ScriptedModel } from '../agent/scripted.ts';
+import { MemoryTranscript } from '../agent/transcript.ts';
 import {
   EXIT_OK,
   parseFlags,
@@ -20,10 +26,18 @@ import {
   resolvePath,
   type CliIo,
 } from '../cli/command.ts';
-import { benchRun, DRY_RUN_CAP_MICRO_USD, estimatePlan, type BenchPlan } from './bench-run.ts';
+import {
+  benchRun,
+  DRY_RUN_CAP_MICRO_USD,
+  estimatePlan,
+  PROTOCOL_LIMITS,
+  PROTOCOL_MAX_TOKENS,
+  type BenchDeps,
+  type BenchPlan,
+} from './bench-run.ts';
 import { armsFlag, badInput, budgetMicroUsd, fetchTokensFlag, intFlag } from './cli-flags.ts';
 import { renderEstimate } from './estimate.ts';
-import { formatMicroUsd } from './format.ts';
+import { formatMicroUsd, formatRatio } from './format.ts';
 import { percentile } from './measure/common.ts';
 import { mcpServerCommand } from './processes.ts';
 import { openBenchSnapshot } from './snapshot-open.ts';
@@ -46,11 +60,17 @@ transcripts into --out. The habitat arm calls a real habitat mcp server on --sna
 
   --dry       A scripted model: no network, no key. In the habitat arm it calls habitat_search
               with the question through the real MCP server, then submits not_found; elsewhere it
-              submits not_found at once. Token counts are the pinned estimator's.
+              submits not_found at once. Token counts are the pinned estimator's. It takes no
+              --budget.
   --estimate  Prints the expected spend from the price table and the token counts of a dry run of
-              the same tasks (an estimate, labelled as one), then exits. Writes nothing.
-  Without either, a live run: it needs --budget and ANTHROPIC_API_KEY, prints the estimate and
-  the cap first, and the budget guard refuses any request the cap could not cover.
+              the same tasks (an estimate, labelled as one), then exits. Writes nothing. Without
+              the browse arm, or with --search-result-tokens, it also prints each arm's
+              first-request reservation (below).
+  Without either, a live run: it needs --budget and ANTHROPIC_API_KEY, prints the estimate, the
+  cap and each arm's first-request reservation first, and the budget guard refuses any request
+  the cap could not cover. Before each request the guard holds the most that request could cost;
+  for a trial's first request that is the arm's first-request reservation. A cap below the
+  largest of them is refused before any trial starts.
 
 Options:
   --tasks <file>                 A task file written by habitat bench tasks.
@@ -93,11 +113,141 @@ function ms(value: number): string {
   return value.toFixed(1);
 }
 
+/** The most the budget guard holds before the first request of one arm's trials. */
+export interface FirstRequestReservation {
+  readonly arm: ArmName;
+  readonly microUsd: number;
+}
+
+/**
+ * For each arm, the largest reservation the budget guard makes before a trial's first request,
+ * over every question. Each trial runs against a guard that refuses at once, so the amount is the
+ * one the trial loop computes with `worstCaseMicroUsd` and the arm's bounds, and no model is
+ * called.
+ */
+export async function firstRequestReservations(
+  arms: readonly ArmDefinition[],
+  questions: readonly string[],
+  prices: TieredModelPrices,
+  webSearchPerThousandMicroUsd: number,
+): Promise<FirstRequestReservation[]> {
+  const reservations: FirstRequestReservation[] = [];
+  for (const arm of arms) {
+    const guard = new RefusingGuard();
+    for (const question of questions) {
+      await runTrial({
+        task: 'preflight',
+        question,
+        trial: 1,
+        arm,
+        model: new ScriptedModel([]),
+        limits: PROTOCOL_LIMITS,
+        maxTokensPerRequest: PROTOCOL_MAX_TOKENS,
+        prices,
+        webSearchPerThousandMicroUsd,
+        budget: guard,
+        clock: { nowMs: () => 0 },
+        transcript: new MemoryTranscript(),
+      });
+    }
+    reservations.push({ arm: arm.name, microUsd: guard.largestAskedMicroUsd });
+  }
+  return reservations;
+}
+
+/**
+ * The first-request reservations of the plan's arms, built as a run builds them. The habitat arm
+ * lists its tools from a real server, stopped before this returns, because its tool list is part
+ * of every prompt.
+ */
+async function planReservations(
+  plan: BenchPlan,
+  prices: TieredModelPrices,
+  connectHabitat: BenchDeps['connectHabitat'],
+): Promise<Result<FirstRequestReservation[], HabitatError>> {
+  let provider: McpToolProvider | undefined;
+  try {
+    const arms: ArmDefinition[] = [];
+    for (const name of plan.arms) {
+      switch (name) {
+        case 'habitat': {
+          const connected = await connectHabitat();
+          if (!connected.ok) {
+            return connected;
+          }
+          provider = connected.value;
+          arms.push(habitatArm(provider));
+          break;
+        }
+        case 'browse':
+          arms.push(browseArm(plan.browse));
+          break;
+        case 'closed':
+          arms.push(CLOSED_ARM);
+          break;
+      }
+    }
+    const questions = plan.tasks.map((task) => task.question);
+    const fee = plan.prices.webSearchPerThousandMicroUsd;
+    return ok(await firstRequestReservations(arms, questions, prices, fee));
+  } finally {
+    await provider?.close();
+  }
+}
+
+/**
+ * Whole micro-dollars as US dollars with every significant decimal and at least two, as --budget
+ * takes them: 3000000 gives 3.00 and 4069640 gives 4.06964, so no amount is rounded.
+ */
+function dollars(microUsd: number): string {
+  return formatRatio(BigInt(microUsd), 1_000_000n, 6).replace(/(\.\d\d\d*?)0+$/, '$1');
+}
+
+/** The reservation lines of the estimate block, exact to the micro-dollar like the guard. */
+export function renderReservations(reservations: readonly FirstRequestReservation[]): string {
+  const each = reservations.map((r) => `${r.arm} $${dollars(r.microUsd)}`).join(', ');
+  const largest = Math.max(0, ...reservations.map((r) => r.microUsd));
+  return (
+    "First-request reservation, the most the budget guard holds before a trial's first request " +
+    `(the largest over the tasks): ${each}.\n` +
+    `A live run needs --budget ${dollars(largest)} or more; a smaller cap is refused before any ` +
+    'trial starts.\n'
+  );
+}
+
+/**
+ * Why a live run with cap `capMicroUsd` cannot start every arm, or null when it can: the guard
+ * would refuse the first request of the arm with the largest reservation even with nothing else
+ * spent or held.
+ */
+export function capRefusal(
+  reservations: readonly FirstRequestReservation[],
+  capMicroUsd: number,
+): string | null {
+  const largest = reservations.reduce<FirstRequestReservation | null>(
+    (top, r) => (top === null || r.microUsd > top.microUsd ? r : top),
+    null,
+  );
+  if (largest === null || capMicroUsd >= largest.microUsd) {
+    return null;
+  }
+  const lower =
+    largest.arm === 'browse'
+      ? ', and a smaller --fetch-tokens or --search-result-tokens lowers it'
+      : '';
+  return (
+    `--budget ${dollars(capMicroUsd)} cannot start the ${largest.arm} arm: the budget guard ` +
+    `holds up to $${dollars(largest.microUsd)} before a trial's first request there; the ` +
+    `smallest cap that lets every arm start is --budget ${dollars(largest.microUsd)}${lower}`
+  );
+}
+
 /**
  * `habitat bench run`, timed on `clock`. A live run checks, in order and before anything is
  * spent: `--budget`, `--search-result-tokens` when the browse arm runs, the task file, the
- * snapshot (the one the tasks came from), the price table and model, and the key; then it prints
- * the estimate and the cap. The key is never printed and is removed from every transcript.
+ * snapshot (the one the tasks came from), the price table and model, that the cap covers every
+ * arm's first-request reservation, and the key; then it prints the estimate, the cap and the
+ * reservations. The key is never printed and is removed from every transcript.
  * `makeModel` builds the live client from the options and `io.env`; a test passes one whose
  * requests never leave the process.
  */
@@ -122,6 +272,11 @@ export async function runCommand(
   }
   if (v.dry === true && v.estimate === true) {
     return usageError('give --dry or --estimate, not both');
+  }
+  // A dry run spends nothing. A cap given with one would only stop it on the estimated cost of its
+  // scripted requests, which is easy to mistake for a check of a live run, so it is refused.
+  if (v.dry === true && v.budget !== undefined) {
+    return usageError('--budget is the cap of a live run; a dry run spends nothing, so drop it');
   }
   if (v.out === undefined && v.estimate !== true) {
     return usageError('--out is required');
@@ -186,21 +341,8 @@ export async function runCommand(
   const model = v.model ?? DEFAULT_MODEL;
   const priced = pricesFor(prices.value, model);
   if (!priced.ok) {
-    return reportError(io, priced.error);
-  }
-  const liveModel = live
-    ? makeModel(
-        {
-          model,
-          effort: 'medium',
-          maxRetries: PROTOCOL_MAX_RETRIES,
-          timeoutMs: PROTOCOL_TIMEOUT_MS,
-        },
-        io.env,
-      )
-    : ok(null);
-  if (!liveModel.ok) {
-    return reportError(io, liveModel.error);
+    // An unknown --model is a mistake in the arguments, like the other flag errors above.
+    return usageError(priced.error.message.replace(/\.$/, ''));
   }
   const plan: BenchPlan = {
     tasks: taskFile.value.tasks,
@@ -228,6 +370,38 @@ export async function runCommand(
     connectHabitat: () => McpToolProvider.connect(mcpServerCommand(io, snapshotPath), clock),
   };
 
+  // Without --search-result-tokens the browse arm's search bound is a stand-in, so --estimate
+  // prints no reservations then.
+  const boundsKnown = !arms.value.includes('browse') || search.value !== 0;
+  let reservations: FirstRequestReservation[] | null = null;
+  if (live || (v.estimate === true && boundsKnown)) {
+    const computed = await planReservations(plan, priced.value, deps.connectHabitat);
+    if (!computed.ok) {
+      return reportError(io, computed.error);
+    }
+    reservations = computed.value;
+    // The guard would refuse that arm's first request and stop the run part way; refuse the run
+    // here instead, before the key is read and before any trial starts.
+    const refusal = live ? capRefusal(reservations, plan.capMicroUsd) : null;
+    if (refusal !== null) {
+      return usageError(refusal);
+    }
+  }
+  const liveModel = live
+    ? makeModel(
+        {
+          model,
+          effort: 'medium',
+          maxRetries: PROTOCOL_MAX_RETRIES,
+          timeoutMs: PROTOCOL_TIMEOUT_MS,
+        },
+        io.env,
+      )
+    : ok(null);
+  if (!liveModel.ok) {
+    return reportError(io, liveModel.error);
+  }
+
   if (v.estimate === true || live) {
     const scratch = mkdtempSync(join(tmpdir(), 'hab-estimate-'));
     try {
@@ -236,6 +410,9 @@ export async function runCommand(
         return reportError(io, estimate.error);
       }
       io.stdout(renderEstimate(estimate.value, budget.value));
+      if (reservations !== null) {
+        io.stdout(renderReservations(reservations));
+      }
     } finally {
       rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }

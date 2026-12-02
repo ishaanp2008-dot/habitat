@@ -83,16 +83,44 @@ function isParseArgsError(error: unknown): error is Error & { code: string } {
   return typeof code === 'string' && code.startsWith('ERR_PARSE_ARGS_');
 }
 
+// `parseArgs` reads `--budget -1` as an option with its value missing, because `-1` looks like an
+// option. No option of these commands is a digit, so a negative number after an option that takes
+// a value is passed as that value, and the command's own check of it can say what is wrong.
+function withNegativeValues<T extends ParseArgsConfig>(config: T): T {
+  const { args, options } = config;
+  if (args === undefined || options === undefined) {
+    return config;
+  }
+  const joined: string[] = [];
+  for (let i = 0; i < args.length; i += 1) {
+    const arg: string = args[i] ?? '';
+    if (arg === '--') {
+      joined.push(...args.slice(i));
+      break;
+    }
+    const next = args[i + 1];
+    const name = arg.startsWith('--') ? arg.slice(2) : '';
+    const takesValue = Object.hasOwn(options, name) && options[name]?.type === 'string';
+    if (takesValue && next !== undefined && /^-\d/.test(next)) {
+      joined.push(`${arg}=${next}`);
+      i += 1;
+    } else {
+      joined.push(arg);
+    }
+  }
+  return { ...config, args: joined };
+}
+
 /**
  * `parseArgs` (strict, its default) with the user's mistakes (an unknown option, a missing
- * value) as the first sentence of its message. Any other throw is a fault in the options table and
- * is rethrown.
+ * value) as the first sentence of its message. A negative number given as an option's value is
+ * that value. Any other throw is a fault in the options table and is rethrown.
  */
 export function parseFlags<T extends ParseArgsConfig>(
   config: T,
 ): Result<ReturnType<typeof parseArgs<T>>, string> {
   try {
-    return ok(parseArgs(config));
+    return ok(parseArgs(withNegativeValues(config)));
   } catch (error) {
     if (isParseArgsError(error)) {
       const first = error.message.split(/\.(?:\s|$)/)[0] ?? error.message;

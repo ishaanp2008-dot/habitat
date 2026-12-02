@@ -274,3 +274,37 @@ export class BudgetGuard {
     this.#spent += actualMicroUsd;
   }
 }
+
+/**
+ * A guard that starts no request: it refuses every reservation with `E_BUDGET_CAP` and keeps the
+ * largest amount it was asked to hold. A trial run against it stops before its first request, and
+ * `largestAskedMicroUsd` is what a guard with room would have held for that request, computed by
+ * the trial loop itself.
+ */
+export class RefusingGuard extends BudgetGuard {
+  #largest = 0;
+
+  constructor() {
+    super(0);
+  }
+
+  /** The largest reservation asked for so far; zero before the first. */
+  get largestAskedMicroUsd(): number {
+    return this.#largest;
+  }
+
+  /**
+   * Records `microUsd` and refuses it. Throws a RangeError for an amount that is not a
+   * non-negative safe integer, as every guard does.
+   */
+  override reserve(microUsd: number): Result<Reservation, HabitatError> {
+    if (!Number.isSafeInteger(microUsd) || microUsd < 0) {
+      throw new RangeError(`reservation must be a non-negative integer: ${String(microUsd)}`);
+    }
+    this.#largest = Math.max(this.#largest, microUsd);
+    return err({
+      code: ErrorCode.E_BUDGET_CAP,
+      message: `a request that could cost ${String(microUsd)} micro-USD was not started: this guard starts none`,
+    });
+  }
+}

@@ -75,4 +75,13 @@ describe('estimateRun', () => {
     expect(text).toContain('Spending cap: $5.00');
     expect(renderEstimate(estimate, null)).not.toContain('Spending cap');
   });
+
+  it('says the real spend can fall on either side of it', () => {
+    // The committed paid run cost less than its estimate in the habitat arm and more in the others.
+    const text = renderEstimate(estimateRun([], 'm', ['closed'], 1, 1), null);
+    expect(text).toContain('which raises the real spend');
+    expect(text).toContain('at the uncached rate');
+    expect(text).toContain('which lowers it');
+    expect(text).not.toContain('will be higher');
+  });
 });

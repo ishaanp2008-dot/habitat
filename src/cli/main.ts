@@ -72,7 +72,24 @@ export async function run(
   return command.run(rest, io);
 }
 
+/**
+ * Handles an error on the process's stdout. `EPIPE` means the reader closed the pipe, as `head`
+ * does once it has its lines; nothing more can be delivered, so the process ends at once through
+ * `exit` with status 0 and prints nothing. Any other error is thrown again, so a write failure is
+ * never hidden.
+ */
+export function onStdoutError(error: Error, exit: (code: number) => void): void {
+  if ((error as NodeJS.ErrnoException).code === 'EPIPE') {
+    exit(EXIT_OK);
+    return;
+  }
+  throw error;
+}
+
 if (import.meta.main) {
+  process.stdout.on('error', (error: Error) => {
+    onStdoutError(error, (code) => process.exit(code));
+  });
   // A command that serves until stopped (habitat serve, habitat mcp) ends cleanly on SIGINT or
   // SIGTERM. Every other command keeps the default handling, so one Ctrl+C ends it.
   const stop = new AbortController();

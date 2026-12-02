@@ -28,8 +28,11 @@ export function intFlag(
 /** An amount in US dollars (`5`, `2.50`) as whole micro-dollars, more than zero. */
 export function budgetMicroUsd(text: string): Result<number, string> {
   const parsed = parseDecimal(text);
-  if (!parsed.ok || parsed.value.startsWith('-')) {
+  if (!parsed.ok) {
     return err(`--budget must be an amount in US dollars such as 5 or 2.50, got ${text}`);
+  }
+  if (parsed.value.startsWith('-')) {
+    return err(`--budget must be more than zero, got ${text}`);
   }
   const micro = multiplyDecimals(parsed.value, '1000000' as Decimal);
   const n = Number(micro);

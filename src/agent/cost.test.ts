@@ -9,6 +9,7 @@ import {
   parsePriceBook,
   picoToMicroUsd,
   pricesFor,
+  RefusingGuard,
   responseCostPico,
   worstCaseMicroUsd,
   type PriceBook,
@@ -226,6 +227,21 @@ describe('the budget guard', () => {
     }).toThrow();
     expect(() => guard.reserve(1.5)).toThrow(RangeError);
     expect(() => new BudgetGuard(-1)).toThrow(RangeError);
+  });
+});
+
+describe('the refusing guard', () => {
+  it('refuses every reservation, zero included, and keeps the largest amount asked', () => {
+    const guard = new RefusingGuard();
+    expect(guard.largestAskedMicroUsd).toBe(0);
+    for (const ask of [300, 0, 1200, 700]) {
+      const refused = guard.reserve(ask);
+      expect(refused.ok ? null : refused.error.code).toBe('E_BUDGET_CAP');
+    }
+    expect(guard.largestAskedMicroUsd).toBe(1200);
+    expect(guard.reservedMicroUsd).toBe(0);
+    expect(guard.spentMicroUsd).toBe(0);
+    expect(() => guard.reserve(-1)).toThrow(RangeError);
   });
 });
 

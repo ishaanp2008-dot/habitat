@@ -85,8 +85,10 @@ export function renderEstimate(estimate: RunEstimate, capMicroUsd: number | null
     `Estimate, not a measurement: what the dry run's requests would cost at ${estimate.model} ` +
       'list prices. Token counts are the pinned estimator over the text the harness sent in a ' +
       'dry run, where a scripted model makes one or two requests per trial and never thinks. A ' +
-      "real model makes more requests and writes more, and the browse arm's web results cannot " +
-      'be counted offline, so the real spend will be higher; the spending cap is what bounds it.',
+      "real model makes more requests and writes more, and the browse arm's web results and " +
+      'search fees cannot be counted offline, which raises the real spend. The estimate also ' +
+      'prices every prompt token at the uncached rate, while a real run reads most of a repeated ' +
+      'prompt from the cache, which lowers it. The spending cap is what bounds a run.',
     '',
     '| Arm | Trials planned | Dry trials | Requests per trial | Input tokens per trial | Output tokens per trial | Estimated cost |',
     '| --- | ---: | ---: | ---: | ---: | ---: | ---: |',
