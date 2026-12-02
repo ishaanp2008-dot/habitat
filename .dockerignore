@@ -1,0 +1,11 @@
+# The image needs only the package files, the sources and the fixtures the demo snapshot is built
+# from, so everything else is left out of the build context: .git, node_modules, .data, coverage,
+# bench results, docs and any .env file among them.
+*
+!package.json
+!package-lock.json
+!src/
+!test/fixtures/
+
+# Tests are not run in the image.
+**/*.test.ts

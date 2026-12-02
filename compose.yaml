@@ -1,0 +1,33 @@
+# `docker compose up` builds the image, which builds the demo snapshot from the committed fixtures
+# with no network, and serves the HTTP API and MCP (POST /mcp) at http://127.0.0.1:8787. After
+# changing the code or the fixtures, `docker compose up --build` rebuilds the image.
+#
+# The port is published on loopback only. The server answers requests whose Host header names a
+# loopback name (127.0.0.1, localhost or [::1]) at port 8787 and refuses other host names; to reach
+# it under another name or port, add that host:port to HABITAT_ALLOWED_HOSTS under environment.
+name: habitat
+
+services:
+  habitat:
+    build: .
+    image: habitat:local
+    ports:
+      - 127.0.0.1:8787:8787
+    read_only: true
+    # SQLite writes temporary files here if a query ever needs them; nothing else is written.
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8787/healthz', { signal: AbortSignal.timeout(4000) }).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 3

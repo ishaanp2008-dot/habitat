@@ -1,0 +1,46 @@
+# The image on a Docker network with no route out, queried from a second container on the same
+# network. CI runs it after building the image with the main compose file:
+#
+#   docker compose -f docker/compose.isolated.yaml up --exit-code-from smoke
+#
+# The server answers only if serving needs no outbound connection. The client reaches it by its
+# service name, so its requests carry Host: habitat:8787, which HABITAT_ALLOWED_HOSTS admits.
+name: habitat-isolated
+
+services:
+  habitat:
+    build: ..
+    image: habitat:local
+    environment:
+      HABITAT_ALLOWED_HOSTS: habitat:8787
+    networks:
+      - isolated
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  smoke:
+    image: habitat:local
+    pull_policy: never
+    depends_on:
+      habitat:
+        condition: service_healthy
+    command: ['node', '/smoke/smoke.mjs', '--url', 'http://habitat:8787']
+    volumes:
+      - ./smoke.mjs:/smoke/smoke.mjs:ro
+    networks:
+      - isolated
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+networks:
+  isolated:
+    name: habitat-isolated
+    internal: true
