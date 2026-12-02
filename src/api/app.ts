@@ -30,7 +30,11 @@ import {
   SECURITY_HEADERS,
 } from './responses.ts';
 
-/** `Cache-Control` of a 200 answer to a request that pins its snapshot: the bytes never change. */
+/**
+ * `Cache-Control` of a 200 answer to a request that pins its snapshot. The bytes stay the same
+ * while the code that renders them does; a change that alters an answer has to raise
+ * `ANSWER_FORMAT`.
+ */
 export const PINNED_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 
 /** `Cache-Control` of a 200 answer that reads whichever snapshot the server serves. */

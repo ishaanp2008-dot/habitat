@@ -27,8 +27,10 @@ function str(value: string): Uint8Array[] {
 /**
  * The strong entity tag of an answer, quoted: the first 32 hex characters of the SHA-256 of the
  * snapshot id, the route, the canonical query and the answer-format version, each written as a
- * 4-byte big-endian length and its UTF-8 bytes. The body is a pure function of these four, so
- * equal tags mean equal bodies.
+ * 4-byte big-endian length and its UTF-8 bytes. The body also depends on the code that renders it
+ * and on the fiscal labels in the file, which the snapshot id does not cover. So equal tags mean
+ * equal bodies for one build of the code serving one file, and a code change that alters an answer
+ * has to raise the format version.
  */
 export function entityTag(snapshot: string, route: string, query: string, format: number): string {
   const parts = [snapshot, route, query, String(format)].flatMap(str);

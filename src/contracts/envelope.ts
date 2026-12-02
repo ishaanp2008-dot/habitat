@@ -80,7 +80,8 @@ export type FactFlag = 'derived' | 'rescaled' | 'tag_conflict';
 
 /**
  * One value for one company, metric and period, as known at the envelope's `known`. Every field
- * comes from records in the snapshot or is a pure function of them.
+ * comes from records in the snapshot or is computed from them, except the period's fiscal label,
+ * which comes from the label tables stored beside the records.
  */
 export interface FactAnswer {
   /** The head assertion's id; for a derived quarter, the minuend's id, `-`, the subtrahend's id. */
@@ -200,9 +201,10 @@ export interface Budget {
 }
 
 /**
- * The answer to every request, on every transport. The body is a pure function of the canonical
- * query, the snapshot id, `known` and `format`: it holds no wall-clock field, and nothing in it
- * depends on a record known after `known` unless the request set `hindsight`.
+ * The answer to every request, on every transport. The body is computed from the canonical query
+ * (which carries `known`), the snapshot file and the code that renders it: it holds no wall-clock
+ * field, and nothing in it depends on a record known after `known` unless the request set
+ * `hindsight`. A change to the code that alters a body has to raise `format`.
  */
 export interface Envelope {
   readonly format: typeof ANSWER_FORMAT;
