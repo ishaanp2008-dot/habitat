@@ -151,11 +151,30 @@ function compareText(a: string, b: string): number {
  * source text exactly, never through a double.
  */
 export function readGold(text: string, question: GoldQuestion): Result<GoldValue, GoldError> {
+  const source = parseGoldSource(text);
+  return source.ok ? readGoldFrom(source.value, question) : source;
+}
+
+/** A companyfacts file parsed once, exactly, for reading several gold questions from it. */
+export interface GoldSource {
+  readonly root: JsonExact;
+}
+
+/** Parses the raw text of a companyfacts file; fails with `json_malformed` when it is not JSON. */
+export function parseGoldSource(text: string): Result<GoldSource, GoldError> {
   const parsed = parseJsonExact(text);
   if (!parsed.ok) {
     return err({ code: 'json_malformed', message: parsed.error.message });
   }
-  const root = parsed.value;
+  return ok({ root: parsed.value });
+}
+
+/** `readGold` over a file already parsed with `parseGoldSource`: the same rules and refusals. */
+export function readGoldFrom(
+  source: GoldSource,
+  question: GoldQuestion,
+): Result<GoldValue, GoldError> {
+  const { root } = source;
   if (!isObject(root)) {
     return shape('$');
   }

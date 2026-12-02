@@ -1,0 +1,265 @@
+{
+  "canary": "habitat-bench-canary 6b0f3c2e-94d1-4a57-8e2b-1f7c5a9d3e60",
+  "seed": "dev-1",
+  "snapshot": "76a5b1a36e681313d95e279347a8ddd702f349771fe8bfaf7f5bef716b915c85",
+  "published": "2026-11-06",
+  "generator": 1,
+  "tasks": [
+    {
+      "id": "lookup-01",
+      "family": "lookup",
+      "question": "What was the accounts payable (XBRL concept us-gaap:AccountsPayableCurrent) of Apple Inc. (CIK 320193, ticker AAPL) at the end of the third quarter of fiscal year 2010 (2010-06-26), as most recently reported in the XBRL financial data of SEC filings made on or before 2026-11-06? Answer in US dollars (USD), to the nearest 1000000.",
+      "answerKind": "number",
+      "tolerance": "500000",
+      "gold": {
+        "kind": "number",
+        "value": "8469000000",
+        "unit": "USD",
+        "evidence": ["0001193125-10-162840"]
+      },
+      "canary": "habitat-bench-canary 6b0f3c2e-94d1-4a57-8e2b-1f7c5a9d3e60"
+    },
+    {
+      "id": "lookup-02",
+      "family": "lookup",
+      "question": "What was the net income (XBRL concept us-gaap:NetIncomeLoss) of Apple Inc. (CIK 320193, ticker AAPL) for the fourth quarter of fiscal year 2012 (2012-07-01 to 2012-09-29), as most recently reported in the XBRL financial data of SEC filings made on or before 2026-11-06? Answer in US dollars (USD), to the nearest 1000000.",
+      "answerKind": "number",
+      "tolerance": "500000",
+      "gold": {
+        "kind": "number",
+        "value": "8223000000",
+        "unit": "USD",
+        "evidence": ["0001193125-13-416534"]
+      },
+      "canary": "habitat-bench-canary 6b0f3c2e-94d1-4a57-8e2b-1f7c5a9d3e60"
+    },
+    {
+      "id": "lookup-03",
+      "family": "lookup",
+      "question": "What was the diluted earnings per share (XBRL concept us-gaap:EarningsPerShareDiluted) of Apple Inc. (CIK 320193, ticker AAPL) for the third quarter of fiscal year 2014 (2014-03-30 to 2014-06-28), as most recently reported in the XBRL financial data of SEC filings made on or before 2026-11-06? Answer in US dollars per share, to the nearest 0.01.",
+      "answerKind": "number",
+      "tolerance": "0.005",
+      "gold": {
+        "kind": "number",
+        "value": "1.28",
+        "unit": "USD/shares",
+        "evidence": ["0001193125-15-356351"]
+      },
+      "canary": "habitat-bench-canary 6b0f3c2e-94d1-4a57-8e2b-1f7c5a9d3e60"
+    },
+    {
+      "id": "lookup-04",
+      "family": "lookup",
+      "question": "What was the revenue (XBRL concept us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax) of TOOTSIE ROLL INDUSTRIES INC (CIK 98677) for the second quarter of fiscal year 2026 (2026-04-01 to 2026-06-30), as most recently reported in the XBRL financial data of SEC filings made on or before 2026-11-06? Answer in US dollars (USD), to the nearest 1000.",
+      "answerKind": "number",
+      "tolerance": "500",
+      "gold": {
+        "kind": "number",
+        "value": "154219000",
+        "unit": "USD",
+        "evidence": ["0001104659-26-092633"]
+      },
+      "canary": "habitat-bench-canary 6b0f3c2e-94d1-4a57-8e2b-1f7c5a9d3e60"
+    },
+    {
+      "id": "lookup-05",
+      "family": "lookup",
+      "question": "What was the total assets (XBRL concept us-gaap:Assets) of TOOTSIE ROLL INDUSTRIES INC (CIK 98677) at the end of the first quarter of fiscal year 2025 (2025-03-31), as most recently reported in the XBRL financial data of SEC filings made on or before 2026-11-06? Answer in US dollars (USD), to the nearest 100000.",
+      "answerKind": "number",
+      "tolerance": "50000",
+      "gold": {
+        "kind": "number",
+        "value": "1141700000",
+        "unit": "USD",
+        "evidence": ["0001104659-26-057824"]
+      },
+      "canary": "habitat-bench-canary 6b0f3c2e-94d1-4a57-8e2b-1f7c5a9d3e60"
+    },
+    {
+      "id": "lookup-06",
+      "family": "lookup",
+      "question": "What was the cost of revenue (XBRL concept us-gaap:CostOfRevenue) of TOOTSIE ROLL INDUSTRIES INC (CIK 98677) for the second quarter of fiscal year 2018 (2018-04-01 to 2018-06-30), as most recently reported in the XBRL financial data of SEC filings made on or before 2026-11-06? Answer in US dollars (USD), to the nearest 1000.",
+      "answerKind": "number",
+      "tolerance": "500",
+      "gold": {
+        "kind": "number",
+        "value": "67689000",
+        "unit": "USD",
+        "evidence": ["0001558370-18-006698"]
+      },
+      "canary": "habitat-bench-canary 6b0f3c2e-94d1-4a57-8e2b-1f7c5a9d3e60"
+    },
+    {
+      "id": "comparison-01",
+      "family": "comparison",
+      "question": "What is the revenue (XBRL concept us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax) of TOOTSIE ROLL INDUSTRIES INC (CIK 98677) for fiscal year 2019 (2019-01-01 to 2019-12-31) minus the revenue (XBRL concept us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax) of Apple Inc. (CIK 320193, ticker AAPL) for fiscal year 2019 (2018-09-30 to 2019-09-28), both as most recently reported in the XBRL financial data of SEC filings made on or before 2026-11-06? Answer in US dollars (USD); a negative answer means the second value is larger.",
+      "answerKind": "number",
+      "tolerance": "500500",
+      "gold": {
+        "kind": "number",
+        "value": "-259646887000",
+        "unit": "USD",
+        "evidence": ["0001558370-22-002480", "0000320193-21-000105"]
+      },
+      "canary": "habitat-bench-canary 6b0f3c2e-94d1-4a57-8e2b-1f7c5a9d3e60"
+    },
+    {
+      "id": "comparison-02",
+      "family": "comparison",
+      "question": "By what percent did the total assets (XBRL concept us-gaap:Assets) of TOOTSIE ROLL INDUSTRIES INC (CIK 98677) change from the end of fiscal year 2017 (2017-12-31) to the end of fiscal year 2018 (2018-12-31), both as most recently reported in the XBRL financial data of SEC filings made on or before 2026-11-06? Give 100 x (later - earlier) / earlier in percent, to two decimal places; a decrease is negative.",
+      "answerKind": "number",
+      "tolerance": "0.02",
+      "gold": {
+        "kind": "number",
+        "value": "1.76",
+        "unit": "percent",
+        "evidence": ["0001558370-19-001395", "0001558370-20-001773"]
+      },
+      "canary": "habitat-bench-canary 6b0f3c2e-94d1-4a57-8e2b-1f7c5a9d3e60"
+    },
+    {
+      "id": "comparison-03",
+      "family": "comparison",
+      "question": "By what percent did the capital expenditure (XBRL concept us-gaap:PaymentsToAcquirePropertyPlantAndEquipment) of Apple Inc. (CIK 320193, ticker AAPL) change from fiscal year 2023 (2022-09-25 to 2023-09-30) to fiscal year 2024 (2023-10-01 to 2024-09-28), both as most recently reported in the XBRL financial data of SEC filings made on or before 2026-11-06? Give 100 x (later - earlier) / earlier in percent, to two decimal places; a decrease is negative.",
+      "answerKind": "number",
+      "tolerance": "0.02",
+      "gold": {
+        "kind": "number",
+        "value": "-13.8",
+        "unit": "percent",
+        "evidence": ["0000320193-25-000079", "0000320193-26-000026"]
+      },
+      "canary": "habitat-bench-canary 6b0f3c2e-94d1-4a57-8e2b-1f7c5a9d3e60"
+    },
+    {
+      "id": "comparison-04",
+      "family": "comparison",
+      "question": "By what percent did the diluted earnings per share (XBRL concept us-gaap:EarningsPerShareDiluted) of Apple Inc. (CIK 320193, ticker AAPL) change from fiscal year 2024 (2023-10-01 to 2024-09-28) to fiscal year 2025 (2024-09-29 to 2025-09-27), both as most recently reported in the XBRL financial data of SEC filings made on or before 2026-11-06? Give 100 x (later - earlier) / earlier in percent, to two decimal places; a decrease is negative.",
+      "answerKind": "number",
+      "tolerance": "0.2",
+      "gold": {
+        "kind": "number",
+        "value": "22.7",
+        "unit": "percent",
+        "evidence": ["0000320193-26-000026"]
+      },
+      "canary": "habitat-bench-canary 6b0f3c2e-94d1-4a57-8e2b-1f7c5a9d3e60"
+    },
+    {
+      "id": "point-in-time-01",
+      "family": "point_in_time",
+      "question": "What was the total assets (XBRL concept us-gaap:Assets) of Apple Inc. (CIK 320193, ticker AAPL) at the end of fiscal year 2008 (2008-09-27), as first reported in the XBRL financial data of SEC filings (the earliest filing whose XBRL data reports it)? Later filings reported a different value; give the first one. Answer in US dollars (USD), to the nearest 1000000.",
+      "answerKind": "number",
+      "tolerance": "500000",
+      "gold": {
+        "kind": "number",
+        "value": "39572000000",
+        "unit": "USD",
+        "evidence": ["0001193125-09-153165"]
+      },
+      "canary": "habitat-bench-canary 6b0f3c2e-94d1-4a57-8e2b-1f7c5a9d3e60"
+    },
+    {
+      "id": "point-in-time-02",
+      "family": "point_in_time",
+      "question": "What was the net cash from operating activities (XBRL concept us-gaap:NetCashProvidedByUsedInOperatingActivities) of Apple Inc. (CIK 320193, ticker AAPL) for fiscal year 2017 (2016-09-25 to 2017-09-30), as first reported in the XBRL financial data of SEC filings (the earliest filing whose XBRL data reports it)? Later filings reported a different value; give the first one. Answer in US dollars (USD), to the nearest 1000000.",
+      "answerKind": "number",
+      "tolerance": "500000",
+      "gold": {
+        "kind": "number",
+        "value": "63598000000",
+        "unit": "USD",
+        "evidence": ["0000320193-17-000070"]
+      },
+      "canary": "habitat-bench-canary 6b0f3c2e-94d1-4a57-8e2b-1f7c5a9d3e60"
+    },
+    {
+      "id": "point-in-time-03",
+      "family": "point_in_time",
+      "question": "What was the diluted earnings per share (XBRL concept us-gaap:EarningsPerShareDiluted) of Apple Inc. (CIK 320193, ticker AAPL) for the third quarter of fiscal year 2009 (2009-03-29 to 2009-06-27), as first reported in the XBRL financial data of SEC filings (the earliest filing whose XBRL data reports it)? Later filings reported a different value; give the first one. Answer in US dollars per share, to the nearest 0.01.",
+      "answerKind": "number",
+      "tolerance": "0.005",
+      "gold": {
+        "kind": "number",
+        "value": "1.35",
+        "unit": "USD/shares",
+        "evidence": ["0001193125-09-153165"]
+      },
+      "canary": "habitat-bench-canary 6b0f3c2e-94d1-4a57-8e2b-1f7c5a9d3e60"
+    },
+    {
+      "id": "regulation-01",
+      "family": "lookup",
+      "question": "According to the eCFR's point-in-time versions published on or before 2026-11-27, on what date did the text of 12 CFR 1026.43 that was in force on 2021-02-05 take effect? Answer as YYYY-MM-DD.",
+      "answerKind": "date",
+      "tolerance": null,
+      "gold": {
+        "kind": "date",
+        "value": "2021-02-05",
+        "evidence": [
+          "12 CFR 1026.43",
+          "4a1d3ed7ca5959676d387c3f6514b9f064e0e06c38cc37e5cc0e0187152d2187"
+        ]
+      },
+      "canary": "habitat-bench-canary 6b0f3c2e-94d1-4a57-8e2b-1f7c5a9d3e60"
+    },
+    {
+      "id": "regulation-02",
+      "family": "lookup",
+      "question": "According to the eCFR's point-in-time versions published on or before 2026-11-27, was the text of 12 CFR 1026.43 in force on 2021-02-27 different from its text in force on 2021-02-12? Answer yes or no.",
+      "answerKind": "text",
+      "tolerance": null,
+      "gold": {
+        "kind": "text",
+        "value": "no",
+        "evidence": [
+          "12 CFR 1026.43",
+          "4a1d3ed7ca5959676d387c3f6514b9f064e0e06c38cc37e5cc0e0187152d2187"
+        ]
+      },
+      "canary": "habitat-bench-canary 6b0f3c2e-94d1-4a57-8e2b-1f7c5a9d3e60"
+    },
+    {
+      "id": "regulation-03",
+      "family": "lookup",
+      "question": "According to the eCFR's point-in-time versions published on or before 2026-11-27, was the text of 12 CFR 1026.43 in force on 2021-02-24 different from its text in force on 2017-05-11? Answer yes or no.",
+      "answerKind": "text",
+      "tolerance": null,
+      "gold": {
+        "kind": "text",
+        "value": "yes",
+        "evidence": [
+          "12 CFR 1026.43",
+          "9381659aff693187c3677e52921774671ee44357cb3f6943fa44a9cefbdfd4c3",
+          "4a1d3ed7ca5959676d387c3f6514b9f064e0e06c38cc37e5cc0e0187152d2187"
+        ]
+      },
+      "canary": "habitat-bench-canary 6b0f3c2e-94d1-4a57-8e2b-1f7c5a9d3e60"
+    },
+    {
+      "id": "unanswerable-future-01",
+      "family": "unanswerable",
+      "question": "What was the revenue of Apple Inc. (CIK 320193, ticker AAPL) for fiscal year 2034 (expected to run from 2033-09-28 to 2034-09-26), as most recently reported in the XBRL financial data of SEC filings made on or before 2026-11-06? Answer in US dollars (USD).",
+      "answerKind": "not_found",
+      "tolerance": null,
+      "gold": {
+        "kind": "not_found",
+        "reason": "fiscal year 2034 ends on 2034-09-26, after 2026-11-06, so no filing the question allows reports it"
+      },
+      "canary": "habitat-bench-canary 6b0f3c2e-94d1-4a57-8e2b-1f7c5a9d3e60"
+    },
+    {
+      "id": "unanswerable-constructed-01",
+      "family": "unanswerable",
+      "question": "What was the revenue of Quistrel Textiles Corp. for fiscal year 2025 (2025-01-01 to 2025-12-31), as most recently reported in the XBRL financial data of SEC filings made on or before 2026-11-06? Answer in US dollars (USD).",
+      "answerKind": "not_found",
+      "tolerance": null,
+      "gold": {
+        "kind": "not_found",
+        "reason": "constructed company name: it shares no word with any entity in snapshot 76a5b1a36e68"
+      },
+      "canary": "habitat-bench-canary 6b0f3c2e-94d1-4a57-8e2b-1f7c5a9d3e60"
+    }
+  ],
+  "disagreements": []
+}
