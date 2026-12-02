@@ -13,18 +13,23 @@ model, logical cores, Node version, platform), the snapshot id, the settings and
              Starts habitat serve on loopback and times a seeded mix of facts, search,
              passage and history requests (n of each, default 50), one at a time: the first
              pass (cold) and the passes after it (warm, default 5). p50, p95, p99 and warm
-             requests per second.
+             requests per second. Seed default latency-1.
   footprint  --snapshot <file> (--blobs <dir> | --data <dir>) [--questions <n>] [--seed <text>]
              Estimated tokens of Habitat's compact answer, its JSON envelope and its tool
              definitions, against the company's companyfacts JSON, for sampled fact questions
              (default 20). Estimates from the pinned estimator, not model token counts.
+             Seed default footprint-1. --data defaults to HABITAT_DATA_DIR, else .data.
   index      [--data <dir>]
              Records by kind, slots, period groups, value changes by class, and the size,
-             build time and verify time of a fresh snapshot of the latest commit.
+             build time and verify time of a fresh snapshot of the latest commit, built in
+             a scratch folder. --data defaults to HABITAT_DATA_DIR, else .data.
   retrieval  --snapshot <file> [--sentences <n>] [--seed <text>]
              recall@1, recall@5 and MRR of passage search on queries built from section
              headings and sampled sentences (default 3 per section): lexical, and dense and
              fused when the snapshot holds vectors and HABITAT_MODEL_DIR has the model.
+             Seed default retrieval-1.
+
+The count flags make a quick run: --per-kind 2 --warm-passes 1, --questions 2, --sentences 1.
 
   --out <file>   Where to write the JSON record.
   -h, --help     Show this message.

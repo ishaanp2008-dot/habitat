@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { HabitatError } from '../contracts/errors.ts';
-import { err, ok, type Result } from '../core/result.ts';
 import type { SnapshotInfo } from '../contracts/store.ts';
+import { err, ok, type Result } from '../core/result.ts';
 import { dataPaths, openDataStore } from '../ingest/data-dir.ts';
 import {
   buildSnapshot,
@@ -21,13 +21,7 @@ import {
   type CliIo,
   type Command,
 } from './command.ts';
-import {
-  DENSE_MODEL_ID,
-  denseOptions,
-  embedChunks,
-  loadDenseModel,
-  type DenseOptions,
-} from './dense.ts';
+import { DENSE_VECTORS_USAGE, embedBeforeBuild, type DenseOptions } from './dense.ts';
 import { fileSize, notSqlite, SNAPSHOT_FILE_FIX } from './snapshot-file.ts';
 
 const usage = `Usage: habitat snapshot build [--seq <n>] [--data <dir>]
@@ -36,9 +30,7 @@ const usage = `Usage: habitat snapshot build [--seq <n>] [--data <dir>]
 
 build    Writes commit <n> of the working store (the latest by default) to
          <data>/snapshots/<id>.habitat, a read-only file named by its snapshot id, and
-         prints the id, the path and the size. With HABITAT_MODEL_DIR set, it first
-         embeds every chunk that has no vector with the dense model in that folder, so
-         serve and mcp can rank by meaning as well as by words.
+         prints the id, the path and the size.
 verify   Recomputes every record id, the digest, the manifest and the snapshot id of a
          file and checks them against the file and its name. Exits 0 when they match
          and 1 when they do not.
@@ -49,7 +41,8 @@ Options:
   --seq <n>     build: the commit to export.
   --data <dir>  The data directory (default: HABITAT_DATA_DIR, else .data).
   -h, --help    Show this message.
-`;
+
+${DENSE_VECTORS_USAGE}`;
 
 function badSeq(io: CliIo, text: string): number {
   return reportUsage(io, 'snapshot', `--seq must be a commit number, not ${text}`);
@@ -77,14 +70,9 @@ async function build(
   }
   const seq = values.seq === undefined ? undefined : Number(values.seq);
   const root = dataDir(io, values.data);
-  const { modelDir } = denseOptions(io);
-  // A missing working store is left to buildFile, which reports it without creating one.
-  if (modelDir !== undefined && existsSync(dataPaths(root).workDb)) {
-    const embedded = await embedStore(root, modelDir, dense);
-    if (!embedded.ok) {
-      return reportError(io, embedded.error);
-    }
-    io.stdout(`embedded ${String(embedded.value)} chunks with ${DENSE_MODEL_ID}\n`);
+  const embedded = await embedBeforeBuild(io, root, dense);
+  if (!embedded.ok) {
+    return reportError(io, embedded.error);
   }
   const built = buildFile(root, seq);
   if (!built.ok) {
@@ -93,30 +81,6 @@ async function build(
   const { id, path, bytes } = built.value;
   io.stdout(`snapshot ${id}\nfile ${path}\nsize ${String(bytes)} bytes\n`);
   return EXIT_OK;
-}
-
-// Loads the dense model and embeds every chunk of the working store in `root` that has no vector.
-async function embedStore(
-  root: string,
-  modelDir: string,
-  dense: Pick<DenseOptions, 'loadEmbedder'>,
-): Promise<Result<number, HabitatError>> {
-  const loaded = await loadDenseModel(modelDir, dense);
-  if (!loaded.ok) {
-    return err({
-      code: 'E_BAD_INPUT',
-      message: `E_BAD_INPUT: cannot load ${DENSE_MODEL_ID} from ${modelDir} (${loaded.error.code}: ${loaded.error.detail}); fix HABITAT_MODEL_DIR or unset it to build a lexical-only snapshot.`,
-    });
-  }
-  const opened = openDataStore(dataPaths(root));
-  if (!opened.ok) {
-    return opened;
-  }
-  try {
-    return await embedChunks(opened.value, loaded.value);
-  } finally {
-    opened.value.close();
-  }
 }
 
 /** A snapshot file `buildFile` wrote: its id, its path and its size in bytes. */
@@ -155,6 +119,11 @@ export function buildFile(root: string, seq: number | undefined): Result<BuiltFi
     }
     const built = buildSnapshot(store, at, paths.snapshots);
     if (!built.ok) {
+      // Only a commit named by --seq can be missing here: the latest one always exists.
+      if (seq !== undefined && built.error.code === 'E_SNAPSHOT_NOT_FOUND') {
+        const message = `${built.error.message.replace(/\.$/, '')}; omit --seq to build the latest commit.`;
+        return err({ ...built.error, message });
+      }
       return built;
     }
     return ok({
@@ -261,9 +230,8 @@ function list(io: CliIo, argv: readonly string[]): number {
 }
 
 /**
- * `habitat snapshot build | verify | list`: export, check and list snapshot files. With
- * `HABITAT_MODEL_DIR` set, `build` first embeds every chunk that has no vector with the dense
- * model loaded through `dense.loadEmbedder` (by default the optional local runtime).
+ * `habitat snapshot build | verify | list`: export, check and list snapshot files. `build` first
+ * runs `embedBeforeBuild` with `dense.loadEmbedder` (by default the optional local runtime).
  */
 export function createSnapshotCommand(dense: Pick<DenseOptions, 'loadEmbedder'>): Command {
   const actions = new Map<string, Action>([

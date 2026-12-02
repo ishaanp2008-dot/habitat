@@ -14,13 +14,13 @@ import { mcpCommand } from '../mcp/command.ts';
 import type { Embedder } from '../search/dense/embedder.ts';
 import { ECFR_NORMALIZER_VERSION } from '../sources/ecfr/adapter.ts';
 import { SEC_NORMALIZER_VERSION } from '../sources/sec/adapter.ts';
-import { openSnapshot } from '../store/snapshot.ts';
+import { openSnapshot, verifySnapshot } from '../store/snapshot.ts';
 import { resolvePath, type CliIo, type Command } from './command.ts';
 import { DENSE_MODEL_ID, denseOptions, loadDenseModel, type DenseOptions } from './dense.ts';
 import { snapshotFileError } from './snapshot-file.ts';
 
 /** The normalizer version of each source in this checkout. */
-export const NORMALIZER_VERSIONS: ReadonlyMap<SourceId, number> = new Map<SourceId, number>([
+const NORMALIZER_VERSIONS: ReadonlyMap<SourceId, number> = new Map<SourceId, number>([
   ['ecfr', ECFR_NORMALIZER_VERSION],
   ['sec', SEC_NORMALIZER_VERSION],
 ]);
@@ -94,12 +94,15 @@ async function denseSearch(
  * lexical and the status answer says why dense search is unavailable. Fails with
  * `E_SNAPSHOT_NOT_FOUND` when the path is missing or not a file, `E_SNAPSHOT_INVALID` when it is
  * not SQLite, the store's error when the file cannot be opened, and
- * `E_SNAPSHOT_CODE_MISMATCH` (closing the file) when other code built it. This is the only place
- * the served service is constructed.
+ * `E_SNAPSHOT_CODE_MISMATCH` (closing the file) when other code built it. Unless `verify` is
+ * false it then checks the file as `habitat snapshot verify` does, and fails with that check's
+ * `E_SNAPSHOT_INVALID` (closing the file) when a row does not hash to its id, the rows do not give
+ * the manifest, or the file is not named after its id. This is the only place the served service
+ * is constructed.
  */
 export async function openServed(
   path: string,
-  options: DenseOptions,
+  options: DenseOptions & { readonly verify?: boolean },
 ): Promise<Result<OpenedSnapshot, HabitatError>> {
   const notSnapshot = snapshotFileError(path);
   if (notSnapshot !== undefined) {
@@ -114,6 +117,13 @@ export async function openServed(
   if (refused !== undefined) {
     file.close();
     return err(refused);
+  }
+  if (options.verify !== false) {
+    const verified = verifySnapshot(path);
+    if (!verified.ok) {
+      file.close();
+      return verified;
+    }
   }
   const dense = await denseSearch(file, options);
   const serviceOptions: AnswerServiceOptions =
@@ -161,7 +171,8 @@ const mcpOutput = {
  */
 export const serveCommand: Command = perRun((io) =>
   createServeCommand({
-    openSnapshot: (path) => openServed(resolvePath(io, path), denseOptions(io)),
+    openSnapshot: (path, { verify }) =>
+      openServed(resolvePath(io, path), { ...denseOptions(io), verify }),
     mcpHandler: (service, reach) => createMcpHttpHandler(service, { ...reach, ...mcpOutput }),
     serializeEnvelope,
     serializeStatus,
@@ -176,8 +187,11 @@ export const serveCommand: Command = perRun((io) =>
 export const mcpStdioCommand: Command = perRun((cwdEnv) => {
   let served: OpenedSnapshot | undefined;
   const command = mcpCommand({
-    openService: async (path) => {
-      const opened = await openServed(resolvePath(cwdEnv, path), denseOptions(cwdEnv));
+    openService: async (path, { verify }) => {
+      const opened = await openServed(resolvePath(cwdEnv, path), {
+        ...denseOptions(cwdEnv),
+        verify,
+      });
       if (!opened.ok) {
         return opened;
       }

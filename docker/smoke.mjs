@@ -8,7 +8,8 @@
 // The expected values are those test/integration/e2e/service.test.ts asserts: Apple's fiscal 2023
 // revenue from its 10-K (accession 0000320193-23-000106) and the version of 12 CFR 1026.43 in
 // force on 2021-02-28. The snapshot id is not pinned here; the script checks that every answer
-// names the same snapshot as /v1/status.
+// names the same snapshot as /v1/status. test/integration/e2e/smoke.test.ts runs this script
+// against habitat serve and against a server that answers one wrong digit.
 //
 // docker/tsconfig.json covers this file alone: `npx tsc -p docker` checks its JSDoc types, and
 // eslint's type-aware rules find it through that project, since the root tsconfig.json does not
@@ -341,6 +342,16 @@ async function smoke(base, attempts) {
 }
 
 /**
+ * Prints a usage mistake as one line that says where the help is, and returns exit code 2.
+ * @param {string} message
+ * @returns {number}
+ */
+function usageError(message) {
+  process.stderr.write(`smoke: ${message}; run node docker/smoke.mjs --help\n`);
+  return 2;
+}
+
+/**
  * Parses the command line and runs the checks; resolves to the exit code.
  * @param {readonly string[]} argv
  * @returns {Promise<number>}
@@ -359,9 +370,9 @@ async function main(argv) {
       allowPositionals: false,
     }));
   } catch (error) {
-    process.stderr.write(`smoke: ${error instanceof Error ? error.message : String(error)}\n`);
-    process.stderr.write(usage);
-    return 2;
+    const message = error instanceof Error ? error.message : String(error);
+    const first = message.split(/\.(?:\s|$)/)[0] ?? message;
+    return usageError(`${first.charAt(0).toLowerCase()}${first.slice(1)}`);
   }
   if (values.help === true) {
     process.stdout.write(usage);
@@ -370,16 +381,12 @@ async function main(argv) {
   const envUrl = process.env.HABITAT_SMOKE_URL;
   const base = values.url ?? (envUrl === undefined || envUrl === '' ? DEFAULT_URL : envUrl);
   if (!URL.canParse(base) || !/^https?:$/.test(new URL(base).protocol)) {
-    process.stderr.write(
-      `smoke: --url must be an http or https URL, got ${JSON.stringify(base)}\n`,
-    );
-    return 2;
+    return usageError(`--url must be an http or https URL, got ${JSON.stringify(base)}`);
   }
   const attemptsText = values.attempts ?? String(DEFAULT_ATTEMPTS);
   const attempts = Number(attemptsText);
   if (!/^\d{1,4}$/.test(attemptsText) || attempts < 1) {
-    process.stderr.write(`smoke: --attempts must be an integer from 1 to 9999\n`);
-    return 2;
+    return usageError('--attempts must be an integer from 1 to 9999');
   }
   try {
     for (const line of await smoke(base, attempts)) {

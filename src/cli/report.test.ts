@@ -143,7 +143,7 @@ describe('habitat report', () => {
     const missing = await report(['--run', 'nowhere']);
     expect(missing.code).toBe(1);
     expect(missing.err).toBe(
-      `habitat: E_BAD_INPUT: ${join(dir.path, 'nowhere', RUN_FILES.config)} does not exist; pass --run a folder holding a benchmark run.json\n`,
+      `habitat: E_BAD_INPUT: ${join(dir.path, 'nowhere', RUN_FILES.config)} does not exist; pass --run a folder holding a benchmark run.json.\n`,
     );
     await dryRun();
     appendFileSync(join(runDir, RUN_FILES.records), 'not json\n');
@@ -161,7 +161,7 @@ describe('habitat report', () => {
     const configPath = join(runDir, RUN_FILES.config);
     writeFileSync(configPath, '{"model":');
     expect((await report(['--run', runDir])).err).toBe(
-      `habitat: E_BAD_INPUT: ${configPath} is not a run configuration\n`,
+      `habitat: E_BAD_INPUT: ${configPath} is not a run configuration; pass --run a folder written by habitat bench run.\n`,
     );
     const elsewhere = join(dir.path, 'gone.jsonl');
     writeFileSync(configPath, JSON.stringify({ ...config, taskFile: elsewhere }));
@@ -173,7 +173,7 @@ describe('habitat report', () => {
     const sha = createHash('sha256').update(text).digest('hex');
     writeFileSync(configPath, JSON.stringify({ ...config, taskFileSha256: sha }));
     expect((await report(['--run', runDir])).err).toBe(
-      `habitat: E_BAD_INPUT: ${taskPath} line 1 is not a benchmark task\n`,
+      `habitat: E_BAD_INPUT: ${taskPath} line 1 is not a benchmark task; write task files with habitat bench tasks.\n`,
     );
   });
 
@@ -181,7 +181,7 @@ describe('habitat report', () => {
     expect((await report(['--help'])).out).toMatch(/^Usage: habitat report \[--run <dir>\]/);
     expect(await report(['--json'])).toMatchObject({ code: 2 });
     expect((await report(['extra'])).err).toBe(
-      "habitat: E_BAD_INPUT: Unexpected argument 'extra'; run habitat report --help.\n",
+      "habitat: E_BAD_INPUT: unexpected argument 'extra'; run habitat report --help.\n",
     );
   });
 });

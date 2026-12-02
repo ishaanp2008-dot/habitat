@@ -51,7 +51,7 @@ export async function run(
     if (extra.length > 0) {
       return usageError(io, `unexpected argument: ${extra.join(' ')}`);
     }
-    if (topic === undefined) {
+    if (topic === undefined || topic === 'help' || topic === '--help' || topic === '-h') {
       io.stdout(usageText(commands));
       return EXIT_OK;
     }

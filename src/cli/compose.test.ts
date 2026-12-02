@@ -37,9 +37,9 @@ describe('habitat serve and habitat mcp', () => {
       'port must be an integer from 0 to 65535, got "80x"',
       'serve',
     ],
-    [['serve', '--verbose'], "Unknown option '--verbose'", 'serve'],
+    [['serve', '--verbose'], "unknown option '--verbose'", 'serve'],
     [['mcp'], '--snapshot <file> is required', 'mcp'],
-    [['mcp', '--snapshot', 'a', 'extra'], "Unexpected argument 'extra'", 'mcp'],
+    [['mcp', '--snapshot', 'a', 'extra'], "unexpected argument 'extra'", 'mcp'],
   ])(
     '%j is one usage line with its code and where help is, and exit 2',
     async (args, what, name) => {

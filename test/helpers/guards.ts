@@ -5,7 +5,7 @@ import net from 'node:net';
 // paid API. test/helpers/setup.ts installs them before every test file.
 
 /** Environment variables the Anthropic SDK reads a credential from. */
-export const credentialVariables = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'] as const;
+const credentialVariables = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'] as const;
 
 /**
  * Returns a reason to refuse the test run if `value` could be a real credential, or undefined if

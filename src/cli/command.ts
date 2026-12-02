@@ -95,7 +95,8 @@ export function parseFlags<T extends ParseArgsConfig>(
     return ok(parseArgs(config));
   } catch (error) {
     if (isParseArgsError(error)) {
-      return err(error.message.split('. ')[0] ?? error.message);
+      const first = error.message.split(/\.(?:\s|$)/)[0] ?? error.message;
+      return err(`${first.charAt(0).toLowerCase()}${first.slice(1)}`);
     }
     throw error;
   }

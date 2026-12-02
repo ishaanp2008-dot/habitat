@@ -28,7 +28,7 @@ Without --run, or when the run has no records yet, it is the fixed "No paid run 
 block. It reads the run folder and writes nothing.
 
 Options:
-  --run <dir>  A run folder written by the benchmark runner.
+  --run <dir>  A run folder written by habitat bench run.
   -h, --help   Show this message.
 `;
 
@@ -38,7 +38,7 @@ function bad(message: string): HabitatError {
 
 function readText(path: string, what: string): Result<string, HabitatError> {
   if (!existsSync(path)) {
-    return err(bad(`${path} does not exist; pass --run a folder holding a benchmark ${what}`));
+    return err(bad(`${path} does not exist; pass --run a folder holding a benchmark ${what}.`));
   }
   return ok(readFileSync(path, 'utf8'));
 }
@@ -47,7 +47,7 @@ function readText(path: string, what: string): Result<string, HabitatError> {
  * The tasks of a task file: a generated task set (as `habitat bench tasks` writes) or one JSON
  * task per non-empty line. Fails with `E_BAD_INPUT` naming what is not a valid task.
  */
-export function parseTaskFile(text: string, path: string): Result<Task[], HabitatError> {
+function parseTaskFile(text: string, path: string): Result<Task[], HabitatError> {
   const parsed = parseTaskSet(text, path);
   return parsed.ok ? ok([...parsed.value.tasks]) : parsed;
 }
@@ -72,7 +72,11 @@ export function reportRun(io: Pick<CliIo, 'cwd'>, dir: string): Result<string, H
   }
   const config = runConfigSchema.safeParse(json);
   if (!config.success) {
-    return err(bad(`${configPath} is not a run configuration`));
+    return err(
+      bad(
+        `${configPath} is not a run configuration; pass --run a folder written by habitat bench run.`,
+      ),
+    );
   }
   const taskPath = resolvePath(io, config.data.taskFile);
   if (!existsSync(taskPath)) {

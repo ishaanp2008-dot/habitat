@@ -189,4 +189,14 @@ describe('habitat bench run --dry', () => {
       /the tasks were generated from snapshot 000000000000, not 76a5b1a36e68/,
     );
   }, 60_000);
+
+  it('explains an --out it cannot write as a folder in one line', async () => {
+    const file = join(scratch.path, 'a-file');
+    writeFileSync(file, 'x');
+    const ran = await habitat([...base(file), '--dry']);
+    expect(ran.code).toBe(1);
+    expect(ran.err).toMatch(
+      /^habitat: E_BAD_INPUT: cannot write the run folder .*a-file \(E[A-Z]+\); pass --out a folder you can write[.]\n$/,
+    );
+  }, 60_000);
 });

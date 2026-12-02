@@ -186,4 +186,21 @@ describe('habitat measure', () => {
     expect(ran.err).toMatch(/^habitat: E_SNAPSHOT_NOT_FOUND: no working store at /);
     expect(existsSync(join(scratch.path, 'x.json'))).toBe(false);
   }, 60_000);
+
+  it('prints the table and then one line when the record cannot be written', async () => {
+    const ran = await habitat([
+      'measure',
+      'index',
+      '--data',
+      join(demo.dir, 'd'),
+      '--out',
+      scratch.path,
+    ]);
+    expect(ran.code).toBe(1);
+    expect(ran.out).toMatch(/^\| slot \| 1,391 \|$/m);
+    expect(ran.out).not.toContain('wrote ');
+    expect(ran.err).toMatch(
+      /^habitat: E_BAD_INPUT: cannot write .* \(E[A-Z]+\); pass --out a file path in a folder you can write\.\n$/,
+    );
+  }, 60_000);
 });

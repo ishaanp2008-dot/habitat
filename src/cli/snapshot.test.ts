@@ -56,12 +56,12 @@ describe('habitat snapshot', () => {
     [['build', '--seq', '0'], '--seq must be a commit number, not 0'],
     [['build', '--seq', 'x'], '--seq must be a commit number, not x'],
     [['build', 'extra'], 'unexpected argument: extra'],
-    [['build', '--nope'], "Unknown option '--nope'"],
+    [['build', '--nope'], "unknown option '--nope'"],
     [['verify'], 'snapshot verify takes exactly one file'],
     [['verify', 'a', 'b'], 'snapshot verify takes exactly one file'],
-    [['verify', '--deep', 'a'], "Unknown option '--deep'"],
+    [['verify', '--deep', 'a'], "unknown option '--deep'"],
     [['list', 'extra'], 'unexpected argument: extra'],
-    [['list', '--nope'], "Unknown option '--nope'"],
+    [['list', '--nope'], "unknown option '--nope'"],
   ])('%j is a usage error', async (args, reason) => {
     const result = await snapshot(args);
     expect(result.code).toBe(2);
@@ -98,7 +98,7 @@ describe('habitat snapshot', () => {
     expect(result).toEqual({
       code: 1,
       out: '',
-      err: 'habitat: E_SNAPSHOT_NOT_FOUND: commit 9 has no snapshot in this store.\n',
+      err: 'habitat: E_SNAPSHOT_NOT_FOUND: commit 9 does not exist in this store; omit --seq to build the latest commit.\n',
     });
   });
 

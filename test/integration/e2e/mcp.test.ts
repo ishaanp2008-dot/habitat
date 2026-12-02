@@ -6,6 +6,7 @@ import { renderCompact, renderStatus } from '../../../src/answer/compact.ts';
 import { serializeEnvelope } from '../../../src/answer/serialize.ts';
 import type { OpenedSnapshot } from '../../../src/api/command.ts';
 import { openServed } from '../../../src/cli/compose.ts';
+import { childEnv } from '../../../src/cli/testing.ts';
 import type { Envelope } from '../../../src/contracts/envelope.ts';
 import type { HabitatError } from '../../../src/contracts/errors.ts';
 import { factsInput, passageInput, TOOLS } from '../../../src/contracts/tools.ts';
@@ -47,18 +48,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
 });
-
-// The stdio client passes the server only the variables it is given, plus a short default list.
-function childEnv(): Record<string, string> {
-  const env: Record<string, string> = { ANTHROPIC_API_KEY: 'disabled' };
-  for (const name of ['PATH', 'SYSTEMROOT', 'TEMP', 'TMP', 'TMPDIR']) {
-    const value = process.env[name];
-    if (value !== undefined) {
-      env[name] = value;
-    }
-  }
-  return env;
-}
 
 function envelope(result: Result<Envelope, HabitatError>): Envelope {
   if (!result.ok) {

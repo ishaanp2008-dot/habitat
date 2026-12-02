@@ -62,3 +62,18 @@ export function scratchDir(prefix: string): { readonly path: string; readonly re
     },
   };
 }
+
+/**
+ * The environment for a child process a test starts: the model key disabled, plus the few system
+ * variables a Node child needs to start and find its temporary folder, and nothing else.
+ */
+export function childEnv(): Record<string, string> {
+  const env: Record<string, string> = { ANTHROPIC_API_KEY: 'disabled' };
+  for (const name of ['PATH', 'SYSTEMROOT', 'TEMP', 'TMP', 'TMPDIR']) {
+    const value = process.env[name];
+    if (value !== undefined) {
+      env[name] = value;
+    }
+  }
+  return env;
+}

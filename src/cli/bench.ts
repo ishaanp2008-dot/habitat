@@ -21,6 +21,9 @@ const usage = `Usage: habitat bench <tasks|run|report> [options]
   run      Run the benchmark: --dry with a scripted model, --estimate, or a live run.
   report   Print the results table of a run folder: habitat bench report --run <dir>.
 
+Options:
+  -h, --help   Show this message.
+
 Run habitat bench <subcommand> --help for its options.
 `;
 
@@ -28,6 +31,11 @@ const reportUsageText = `Usage: habitat bench report --run <dir>
 
 Prints the results block of a run folder, as habitat report --run does: the summary and the
 fixed-format table with intervals, or "No paid run yet" while the folder has no records.
+It reads the run folder and writes nothing.
+
+Options:
+  --run <dir>  A run folder written by habitat bench run (required).
+  -h, --help   Show this message.
 `;
 
 function reportSubcommand(argv: readonly string[], io: CliIo): number {

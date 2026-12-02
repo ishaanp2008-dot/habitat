@@ -57,15 +57,19 @@ function fakeCommand(name: string, seen: (readonly string[])[]): Command {
 }
 
 describe('run', () => {
-  it.each([[['--help']], [['-h']], [['help']]])(
-    '%j prints the command list and exits 0',
-    async (args) => {
-      const io = memoryIo('.');
-      expect(await run(args, io)).toBe(0);
-      expect(io.out()).toBe(usageText());
-      expect(io.err()).toBe('');
-    },
-  );
+  it.each([
+    [['--help']],
+    [['-h']],
+    [['help']],
+    [['help', 'help']],
+    [['help', '--help']],
+    [['help', '-h']],
+  ])('%j prints the command list and exits 0', async (args) => {
+    const io = memoryIo('.');
+    expect(await run(args, io)).toBe(0);
+    expect(io.out()).toBe(usageText());
+    expect(io.err()).toBe('');
+  });
 
   it('--version prints the package version through io', async () => {
     const io = memoryIo('.');

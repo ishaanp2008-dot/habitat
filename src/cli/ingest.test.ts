@@ -54,7 +54,7 @@ describe('habitat ingest', () => {
       '--fixtures and --skip-missing need --offline',
     ],
     [['--source', 'ecfr', '--parts', parts, 'extra'], 'unexpected argument: extra'],
-    [['--sauce', 'sec'], "Unknown option '--sauce'"],
+    [['--sauce', 'sec'], "unknown option '--sauce'"],
   ])('%j is a usage error', async (args, reason) => {
     const result = await ingest(args);
     expect(result.code).toBe(2);
@@ -110,7 +110,11 @@ describe('habitat ingest', () => {
       '--data',
       data(),
     ]);
-    expect(result).toEqual({ code: 1, out: '', err: 'habitat: E_BAD_INPUT: not a CIK: "APPLE"\n' });
+    expect(result).toEqual({
+      code: 1,
+      out: '',
+      err: 'habitat: E_BAD_INPUT: not a CIK: "APPLE"; a CIK is 1 to 10 digits, one per line.\n',
+    });
   });
 
   it('reports a --parts entry that does not parse as a usage mistake', async () => {

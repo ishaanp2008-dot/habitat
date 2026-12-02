@@ -6,6 +6,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { JSONRPCMessageSchema, type CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { childEnv } from '../cli/testing.ts';
 import { TOOLS } from '../contracts/tools.ts';
 import { serveStdio } from './stdio.ts';
 import {
@@ -22,18 +23,6 @@ import {
 const entry = fileURLToPath(new URL('./fake-stdio.ts', import.meta.url));
 const args = [entry, '--snapshot', 'fake.habitat'];
 const golden = readFileSync(new URL('./tools-list.golden.txt', import.meta.url), 'utf8').trimEnd();
-
-// The stdio client passes the server only the variables it is given, plus a short default list.
-function childEnv(): Record<string, string> {
-  const env: Record<string, string> = { ANTHROPIC_API_KEY: 'disabled' };
-  for (const name of ['PATH', 'SYSTEMROOT', 'TEMP', 'TMP', 'TMPDIR']) {
-    const value = process.env[name];
-    if (value !== undefined) {
-      env[name] = value;
-    }
-  }
-  return env;
-}
 
 beforeEach(() => {
   vi.stubGlobal('Date', FixedDate);

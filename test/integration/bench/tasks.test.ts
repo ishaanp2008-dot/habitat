@@ -171,6 +171,24 @@ describe('habitat bench tasks', () => {
     ]);
     expect(missing.code).toBe(1);
     expect(missing.err).toMatch(/^habitat: E_BAD_INPUT: .* is not a folder; pass --blobs/);
+    const folder = await habitat([
+      'bench',
+      'tasks',
+      '--snapshot',
+      demo.path,
+      '--seed',
+      's',
+      '--out',
+      scratch.path,
+      '--blobs',
+      FIXTURE_BLOBS,
+      '--lookup',
+      '1',
+    ]);
+    expect(folder.code).toBe(1);
+    expect(folder.err).toMatch(
+      /^habitat: E_BAD_INPUT: cannot write .* \(E[A-Z]+\); pass --out a file path in a folder you can write\.\n$/,
+    );
     const usage = await habitat(['bench', 'tasks', '--seed', 's']);
     expect(usage.code).toBe(2);
     expect(usage.err).toBe(

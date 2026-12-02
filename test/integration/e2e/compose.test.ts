@@ -1,9 +1,11 @@
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { chmodSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { codeMismatch, openServed } from '../../../src/cli/compose.ts';
 import { DENSE_MODEL_ID } from '../../../src/cli/dense.ts';
 import { createSnapshotCommand } from '../../../src/cli/snapshot.ts';
+import { run } from '../../../src/cli/main.ts';
 import { memoryIo } from '../../../src/cli/testing.ts';
 import type { Manifest } from '../../../src/contracts/records.ts';
 import type { SourceId } from '../../../src/contracts/ids.ts';
@@ -90,6 +92,47 @@ describe('openServed', () => {
     expect(invalid.ok ? undefined : invalid.error.code).toBe('E_SNAPSHOT_INVALID');
     const folder = await openServed(demo.dir, {});
     expect(folder.ok ? undefined : folder.error.message).toContain('is not a file');
+  });
+
+  it('refuses a copy whose rows were edited, unless told not to verify, and so do serve and mcp', async () => {
+    const folder = join(demo.dir, 'tampered');
+    mkdirSync(folder, { recursive: true });
+    const copy = join(folder, basename(demo.path));
+    copyFileSync(demo.path, copy);
+    chmodSync(copy, 0o644);
+    const db = new DatabaseSync(copy);
+    const row = db.prepare('SELECT id, value FROM assertion ORDER BY id LIMIT 1').get() as {
+      id: Uint8Array;
+      value: string;
+    };
+    const { value } = row;
+    const changed = value.startsWith('9') ? `8${value.slice(1)}` : `9${value.slice(1)}`;
+    db.prepare('UPDATE assertion SET value = ? WHERE id = ?').run(changed, row.id);
+    db.close();
+    const id = Buffer.from(row.id).toString('hex');
+
+    const refused = await openServed(copy, {});
+    expect(refused.ok ? undefined : refused.error).toEqual({
+      code: 'E_SNAPSHOT_INVALID',
+      message: `E_SNAPSHOT_INVALID: the assertion row ${id} does not hash to its id.`,
+    });
+    const trusted = await openServed(copy, { verify: false });
+    expect(trusted.ok).toBe(true);
+    if (trusted.ok) {
+      trusted.value.close();
+    }
+    for (const args of [
+      ['serve', '--snapshot', copy, '--port', '0'],
+      ['mcp', '--snapshot', copy],
+    ]) {
+      const io = memoryIo(repoRoot, {});
+      expect(await run(args, io)).toBe(1);
+      expect(io.err()).toBe(
+        `habitat: E_SNAPSHOT_INVALID: the assertion row ${id} does not hash to its id.
+`,
+      );
+      expect(io.out()).toBe('');
+    }
   });
 
   it('never loads the model for a snapshot that holds no vectors of it', async () => {
