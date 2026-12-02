@@ -37,3 +37,81 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - name: type-check the smoke script
+        run: npx tsc -p docker
+      - name: offline demo
+        shell: bash
+        run: |
+          npm run habitat -- demo --data "$RUNNER_TEMP/habitat-demo"
+          set -- "$RUNNER_TEMP"/habitat-demo/snapshots/*.habitat
+          if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
+            echo "::error::expected one snapshot file in habitat-demo/snapshots, found: $*"
+            exit 1
+          fi
+          node src/cli/main.ts snapshot verify "$1"
+      # The same smoke test the docker job runs, here against habitat serve on the runner itself.
+      - name: smoke test habitat serve over the demo snapshot
+        shell: bash
+        run: |
+          set -- "$RUNNER_TEMP"/habitat-demo/snapshots/*.habitat
+          node src/cli/main.ts serve --snapshot "$1" --port 8787 &
+          server=$!
+          trap 'kill "$server" 2> /dev/null || true' EXIT
+          node docker/smoke.mjs --url http://127.0.0.1:8787 --attempts 30
+
+  docker:
+    name: docker (build, smoke test, no outbound network)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: build the image
+        run: docker compose build
+      - name: image size
+        run: |
+          docker image ls habitat:local
+          bytes=$(docker image inspect habitat:local --format '{{.Size}}')
+          echo "habitat:local is $bytes bytes"
+          echo "habitat:local image size: $bytes bytes" >> "$GITHUB_STEP_SUMMARY"
+      - name: start with docker compose up
+        run: docker compose up --detach --wait --wait-timeout 120
+      - name: smoke test through the published loopback port
+        run: node docker/smoke.mjs --url http://127.0.0.1:8787
+      - name: smoke test from a second container on an internal network
+        run: docker compose -f docker/compose.isolated.yaml up --exit-code-from smoke
+      # The previous step proves something only if the network really has no route out. The probe
+      # exits 0 when its request gets any response and 3 when the request fails; any other code
+      # (a Docker error, a missing network or image, a crash) is a fault of the probe itself. The
+      # probe must first reach the registry from the default bridge network, or it cannot tell.
+      - name: check that the internal network has no route out
+        run: |
+          probe="fetch('https://registry.npmjs.org/', { signal: AbortSignal.timeout(10000) }).then(() => process.exit(0), (error) => { console.error(String(error.cause ?? error)); process.exit(3); })"
+          code=0
+          docker run --rm --network bridge habitat:local node -e "$probe" || code=$?
+          if [ "$code" -ne 0 ]; then
+            echo "::error::the probe exited $code on the bridge network, where it must reach registry.npmjs.org (exit 0), so it cannot detect a route out"
+            exit 1
+          fi
+          echo "control: the probe reached registry.npmjs.org from the bridge network (exit $code)"
+          code=0
+          docker run --rm --network habitat-isolated habitat:local node -e "$probe" || code=$?
+          if [ "$code" -ne 3 ]; then
+            echo "::error::the probe exited $code on habitat-isolated; 0 means that network has a route out, and any code but 3 means the probe did not run as intended"
+            exit 1
+          fi
+          echo "the probe's request from habitat-isolated to registry.npmjs.org failed (exit $code), as it must on an internal network"
+      - name: container logs
+        if: always()
+        run: |
+          docker compose logs --no-color --timestamps
+          docker compose -f docker/compose.isolated.yaml logs --no-color --timestamps
+      - name: stop the containers
+        if: always()
+        run: |
+          docker compose down
+          docker compose -f docker/compose.isolated.yaml down
