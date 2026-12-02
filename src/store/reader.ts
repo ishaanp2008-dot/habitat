@@ -1,5 +1,7 @@
 import type { StoreReader } from '../contracts/store.ts';
 import type { ReadContext } from './context.ts';
+import { readHead, readHistory } from './read-facts.ts';
+import { readFiscalPeriods, readGroup, readGroups } from './read-groups.ts';
 import {
   readConcept,
   readConceptsOf,
@@ -7,12 +9,7 @@ import {
   readEntities,
   readEntity,
   readFiling,
-  readFiscalPeriods,
-  readGroup,
-  readGroups,
-  readHead,
-  readHistory,
-} from './read-facts.ts';
+} from './read-records.ts';
 import {
   readChunkVectors,
   readLexicalTerms,

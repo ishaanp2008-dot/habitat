@@ -220,7 +220,7 @@ export function readSearchConcepts(ctx: ReadContext, query: ConceptQuery): Conce
 }
 
 /** Decodes little-endian float32 bytes. */
-export function floatsFromBytes(bytes: Uint8Array): Float32Array {
+function floatsFromBytes(bytes: Uint8Array): Float32Array {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const out = new Float32Array(bytes.byteLength / 4);
   for (let i = 0; i < out.length; i++) {

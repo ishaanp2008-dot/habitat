@@ -230,6 +230,7 @@ describe('label sets', () => {
 });
 
 describe('law: every snapshot reads the labels of its own commit', () => {
+  // Every run builds and reads snapshot files on disk, so this test has a longer timeout.
   it('a commit reads like one commit of its records under the newest label set it had', () => {
     fc.assert(
       fc.property(fc.array(step, { minLength: 1, maxLength: 3 }), fc.nat(), (steps, pick) => {
@@ -278,5 +279,5 @@ describe('law: every snapshot reads the labels of its own commit', () => {
       }),
       { numRuns: 20 },
     );
-  });
+  }, 60_000);
 });

@@ -315,5 +315,8 @@ describe('openStore', () => {
     expect(unwrap(s.reader()).snapshot()).toMatchObject({ seq: 0, published: null });
     const result = s.reader(1);
     expect(!result.ok && result.error.code).toBe('E_SNAPSHOT_NOT_FOUND');
+    expect(!result.ok && result.error.message).toBe(
+      'E_SNAPSHOT_NOT_FOUND: commit 1 does not exist in this store.',
+    );
   });
 });

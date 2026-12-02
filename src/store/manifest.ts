@@ -9,7 +9,7 @@ import { decodeManifest, snapshotIdOf } from './identity.ts';
 import { blob, int, optText, type Row } from './rows.ts';
 
 /** Record kinds sorted by name, the order manifests list counts in. */
-export const COUNT_ORDER: readonly RecordKind[] = [...RECORD_KINDS].sort();
+const COUNT_ORDER: readonly RecordKind[] = [...RECORD_KINDS].sort();
 
 /**
  * The manifest of a set of records: the versions, the normalizers sorted by source id, a count for

@@ -279,13 +279,15 @@ describe('buildSnapshot', () => {
     }
   });
 
-  it('reports E_STORE when the file cannot be written', () => {
+  it('reports E_STORE with the original cause when the folder sits under a file', () => {
     const s = twoCommits();
     const out = dir();
     const blocker = join(out, 'file');
     writeFileSync(blocker, '');
     const result = buildSnapshot(s, 1, join(blocker, 'below'));
     expect(!result.ok && result.error.code).toBe('E_STORE');
+    // Clearing away the half-written file must not replace that cause with its own failure.
+    expect(!result.ok && result.error.message).toMatch(/^E_STORE: cannot write .*, mkdir /);
   });
 });
 

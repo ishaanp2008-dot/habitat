@@ -117,7 +117,7 @@ function jsonPairs(row: Row, name: string): (readonly [string, string])[] {
 }
 
 /** Pairs as the JSON a pairs column stores: in canonical order. */
-export function pairsJson(pairs: readonly (readonly [string, string])[]): string {
+function pairsJson(pairs: readonly (readonly [string, string])[]): string {
   return JSON.stringify(canonicalPairs(pairs));
 }
 

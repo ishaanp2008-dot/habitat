@@ -23,14 +23,14 @@ describe('classifyChange', () => {
     expect(classifyChange(d(head), d(next), unit)).toBe(expected);
   });
 
-  // The table tests of the specification, section 4.2.
+  // Worked examples: two roundings, two changes and a rescale by a thousand.
   it.each([
     ['2062000000', '2100000000', 'rounding'],
     ['2000000000', '2400000000', 'changed'],
     ['11.89', '12', 'rounding'],
     ['0.45', '0.5', 'changed'],
     ['2062000000', '2062000', 'rescaled'],
-  ])('follows the specification table: %s then %s is %s', (head, next, expected) => {
+  ])('reads %s then %s as %s', (head, next, expected) => {
     expect(classifyChange(d(head), d(next), 'USD')).toBe(expected);
   });
 

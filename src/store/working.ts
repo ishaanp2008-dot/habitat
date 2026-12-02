@@ -174,7 +174,7 @@ export function openStore(
   const readable = (seq: number): Result<SnapshotInfo, HabitatError> => {
     const info = Number.isSafeInteger(seq) ? snapshotAt(seq) : undefined;
     if (info === undefined) {
-      const message = `E_SNAPSHOT_NOT_FOUND: commit ${String(seq)} has no snapshot in this store.`;
+      const message = `E_SNAPSHOT_NOT_FOUND: commit ${String(seq)} does not exist in this store.`;
       return err({ code: 'E_SNAPSHOT_NOT_FOUND', message });
     }
     return ok(info);
