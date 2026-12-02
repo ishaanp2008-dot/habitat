@@ -161,7 +161,7 @@ export async function start(options: StartOptions): Promise<Result<RunningServer
   if (failure !== null) {
     return err({
       code: ErrorCode.E_BAD_INPUT,
-      message: `cannot listen on ${host}:${String(options.port ?? DEFAULT_PORT)}: ${failure.message}`,
+      message: `cannot listen on ${host}:${String(options.port ?? DEFAULT_PORT)}: ${failure.message}; pass --host a local address and --port a free port.`,
     });
   }
   const bound = server.address() as AddressInfo;

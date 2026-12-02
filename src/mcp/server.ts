@@ -13,7 +13,7 @@ import { TOOLS, type ToolName, type ToolOutputs } from '../contracts/tools.ts';
 import { err, ok, type Result } from '../core/result.ts';
 
 /** The server name every MCP client sees in the initialize result. */
-export const SERVER_NAME = 'habitat';
+const SERVER_NAME = 'habitat';
 
 /** The message of the JSON-RPC internal error sent for a fault, in place of the fault's own text. */
 export const INTERNAL_ERROR_MESSAGE = 'internal error';
@@ -211,6 +211,10 @@ export function buildMcpServer(service: AnswerService, options: McpServerOptions
       handle,
     );
   }
+
+  // registerTool declares `listChanged: true`, but the tool list is fixed for the life of the
+  // process and no list-changed notification is ever sent.
+  server.server.registerCapabilities({ tools: { listChanged: false } });
 
   // The SDK's own tools/call handler validates input before calling `handle` and reports a failure
   // in its own words. This one hands the raw arguments to `handle`, which validates them and

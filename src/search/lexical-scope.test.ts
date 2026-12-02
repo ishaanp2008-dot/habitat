@@ -28,10 +28,11 @@ interface Version {
   readonly seq: number;
 }
 
-// passageAt as SPEC 4.3 states it, written over plain arrays: among visible versions keep the
-// greatest (knownFrom, id) for each validFrom, then take the greatest validFrom on or before
-// validAt; a removal means nothing is in force. With validAt null the bound is the knowledge date,
-// so nothing known by then but effective later counts; with latest knowledge there is no bound.
+// The passage-at rule `StoreReader.passageAt` documents, written over plain arrays: among visible
+// versions keep the greatest (knownFrom, id) for each validFrom, then take the greatest validFrom
+// on or before validAt; a removal means nothing is in force. With validAt null the bound is the
+// knowledge date, so nothing known by then but effective later counts; with latest knowledge there
+// is no bound.
 function referenceSelection(
   versions: readonly Version[],
   ids: readonly string[],

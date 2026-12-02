@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer';
 
 /** The number of decimals every ranking score is rounded to before it is compared or returned. */
-export const SCORE_DECIMALS = 6;
+const SCORE_DECIMALS = 6;
 
 /**
  * `10 ** SCORE_DECIMALS`. The integer ranking key of a score is `floor(score * SCORE_SCALE + 0.5)`;

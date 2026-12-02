@@ -5,9 +5,13 @@ import type { Result } from '../core/result.ts';
 import type { McpServerOptions } from './server.ts';
 import { serveStdio, type StdioStreams } from './stdio.ts';
 
-/** Opens the snapshot file at a path and returns the service that answers from it. */
+/**
+ * Opens the snapshot file at a path, checking its rows against its id first unless `verify` is
+ * false, and returns the service that answers from it.
+ */
 export type OpenService = (
   snapshotPath: string,
+  options: { readonly verify: boolean },
 ) => Result<AnswerService, HabitatError> | Promise<Result<AnswerService, HabitatError>>;
 
 /** What the `mcp` command needs from the program that registers it. */
@@ -27,18 +31,22 @@ export interface McpCommand {
   run(argv: readonly string[], io: StdioStreams): Promise<number>;
 }
 
-const usage = `Usage: habitat mcp --snapshot <file>
+const usage = `Usage: habitat mcp --snapshot <file> [--no-verify]
 
 Serves the Habitat tools over MCP on stdin and stdout, reading one snapshot file.
 stdout carries protocol messages only; logs go to stderr. The server stops when stdin ends.
+Before serving it checks the file as habitat snapshot verify does and refuses one whose
+rows do not give its id.
 
 Options:
   --snapshot <file>  The snapshot file to serve (required).
+  --no-verify        Serve without checking the rows (for a large file already verified).
   -h, --help         Show this message.
 
 Env HABITAT_MODEL_DIR names the folder holding the dense model. Search fuses dense and
-lexical ranks only when the snapshot was built with HABITAT_MODEL_DIR set (habitat snapshot
-build) and the model loads; otherwise it is lexical only and habitat_status says why.
+lexical ranks only when the snapshot was built with vectors (by habitat demo or habitat
+snapshot build, with HABITAT_MODEL_DIR set and the optional model runtime installed) and
+the model loads; otherwise it is lexical only and habitat_status says why.
 `;
 
 /**
@@ -66,7 +74,9 @@ export function mcpCommand(options: McpCommandOptions): McpCommand {
       if (path === undefined || path === '') {
         return usageError(io, '--snapshot <file> is required');
       }
-      const opened = await options.openService(path);
+      const opened = await options.openService(path, {
+        verify: parsed.value['no-verify'] !== true,
+      });
       if (!opened.ok) {
         return reportError(stderrOf(io), opened.error);
       }
@@ -82,6 +92,7 @@ function parse(argv: readonly string[]) {
     allowPositionals: false,
     options: {
       snapshot: { type: 'string' },
+      'no-verify': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   });

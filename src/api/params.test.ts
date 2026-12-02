@@ -15,11 +15,20 @@ describe('readParams', () => {
     });
   });
 
-  it('leaves values that are not plain numbers or booleans as strings for the schema to refuse', () => {
-    for (const k of ['07', '-1', '1.5', '1e3', ' 1', '']) {
-      const read = readParams(`k=${encodeURIComponent(k)}`, SEARCH_PARAMS);
-      expect(read).toEqual({ ok: true, value: { k } });
+  it('refuses a number parameter that is not plain digits, naming it and the value', () => {
+    for (const value of ['07', '-1', '1.5', '1e3', ' 1', '']) {
+      const read = readParams(`max_tokens=${encodeURIComponent(value)}`, SEARCH_PARAMS);
+      expect(read).toEqual({
+        ok: false,
+        error: {
+          code: ErrorCode.E_BAD_INPUT,
+          message: `max_tokens: expected a whole number in plain digits, got ${JSON.stringify(value)}`,
+        },
+      });
     }
+  });
+
+  it('leaves a boolean that is not true or false as a string for the schema to refuse', () => {
     expect(readParams('hindsight=TRUE', FACTS_PARAMS)).toEqual({
       ok: true,
       value: { hindsight: 'TRUE' },

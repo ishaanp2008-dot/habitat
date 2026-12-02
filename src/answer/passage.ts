@@ -17,12 +17,12 @@ export type PassageOutcome =
   | { readonly kind: 'not_found'; readonly notFound: NotFound };
 
 /** The eCFR page of a section as it stood on `date`. */
-export function sectionUrl(citation: Citation, date: IsoDate): string {
+function sectionUrl(citation: Citation, date: IsoDate): string {
   return `https://www.ecfr.gov/on/${date}/title-${String(citation.title)}/section-${citation.section}`;
 }
 
 /** The earlier of the knowledge date and the part's `up_to_date_as_of`; the latter under latest. */
-export function currentAsOf(upToDate: IsoDate, known: KnownDate): IsoDate {
+function currentAsOf(upToDate: IsoDate, known: KnownDate): IsoDate {
   return known !== 'latest' && known < upToDate ? known : upToDate;
 }
 
@@ -54,7 +54,7 @@ export function sectionOutside(reader: StoreReader, citation: Citation, query: s
 }
 
 /** A stored passage version as an answer, with its validity as read at `known`. */
-export function passageAnswer(
+function passageAnswer(
   passage: StoredPassage,
   validTo: IsoDate | null,
   upToDate: IsoDate,

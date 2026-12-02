@@ -53,7 +53,9 @@ describe('secIngest', () => {
 
   it('refuses an entry that is not a CIK', () => {
     const run = secIngest(['320193', 'AAPL']);
-    expect(run.ok ? undefined : run.error.message).toBe('E_BAD_INPUT: not a CIK: "AAPL"');
+    expect(run.ok ? undefined : run.error.message).toBe(
+      'E_BAD_INPUT: not a CIK: "AAPL"; a CIK is 1 to 10 digits, one per line.',
+    );
   });
 });
 

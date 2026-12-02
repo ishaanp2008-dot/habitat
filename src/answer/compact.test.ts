@@ -18,7 +18,7 @@ import { idOf, sampleFact, sampleHit, samplePassage } from './testing.ts';
 const day = (text: string): IsoDate => text as IsoDate;
 
 describe('compact facts', () => {
-  it('write the line the spec gives, dates echoed', () => {
+  it('write one line per fact, with the period dates echoed', () => {
     expect(renderFact(sampleFact())).toBe(
       'AAPL revenue FY2023 (2022-09-25..2023-09-30) = 383285000000 USD | 10-K filed 2023-11-03 acc 0000320193-23-000106 | 0 changed, 0 rescaled',
     );

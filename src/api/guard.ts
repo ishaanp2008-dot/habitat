@@ -1,7 +1,7 @@
 import { ErrorCode, type HabitatError } from '../contracts/errors.ts';
 
 /** Host names that only this machine can send: the defaults of both allow-lists. */
-export const LOOPBACK_NAMES: readonly string[] = ['127.0.0.1', 'localhost', '[::1]'];
+const LOOPBACK_NAMES: readonly string[] = ['127.0.0.1', 'localhost', '[::1]'];
 
 /**
  * Who may reach the server. A `Host` header passes when it names a loopback host (at `port`, when

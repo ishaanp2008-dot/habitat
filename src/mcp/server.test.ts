@@ -63,6 +63,11 @@ async function call(client: Client, name: string, args: unknown): Promise<CallTo
 }
 
 describe('buildMcpServer tools/list', () => {
+  it('declares tools whose list never changes while the server runs', async () => {
+    const client = await connect(fakeService().service);
+    expect(client.getServerCapabilities()?.tools).toEqual({ listChanged: false });
+  });
+
   it('lists the five tools of TOOLS in their order, with their descriptions', async () => {
     const client = await connect(fakeService().service);
     const { tools } = await client.listTools();

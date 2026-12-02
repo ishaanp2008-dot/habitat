@@ -11,8 +11,9 @@ export const MAX_QUERY_STRING_CHARS = 8192;
 
 /**
  * How one query parameter becomes a tool-input field. `text` and `list` pass strings through;
- * `int` turns plain decimal digits into a number and `bool` turns `true` and `false` into
- * booleans, and anything else is passed through as a string so the schema rejects it.
+ * `int` turns plain decimal digits into a number and refuses anything else, naming the
+ * parameter; `bool` turns `true` and `false` into booleans and passes anything else through as
+ * a string so the schema rejects it.
  */
 export interface ParamSpec {
   readonly field: string;
@@ -91,8 +92,9 @@ function badInput(message: string): HabitatError {
 
 /**
  * Turns a raw query string (without `?`, form-encoded) into the fields of a tool input, by
- * `table`. Refuses an unknown parameter and a repeated parameter that is not a list, naming it.
- * Values are not validated here; the tool's schema does that.
+ * `table`. Refuses an unknown parameter, a repeated parameter that is not a list, and a number
+ * parameter that is not plain decimal digits, naming it. Ranges are not checked here; the tool's
+ * schema does that.
  */
 export function readParams(
   query: string,
@@ -114,6 +116,11 @@ export function readParams(
     const [value, ...rest] = values;
     if (value === undefined || rest.length > 0) {
       return err(badInput(`parameter ${JSON.stringify(name)} is given more than once`));
+    }
+    if (spec.kind === 'int' && !digits.test(value)) {
+      return err(
+        badInput(`${name}: expected a whole number in plain digits, got ${JSON.stringify(value)}`),
+      );
     }
     fields[spec.field] = convert(spec.kind, value);
   }

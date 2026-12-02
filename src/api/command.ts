@@ -40,9 +40,13 @@ export interface ServeReach {
 
 /** What `serve` needs from the rest of the program, injected so this module imports no answer code. */
 export interface ServeDependencies {
-  /** Opens a snapshot file for reads; an error is printed as `CODE: message` and exits 1. */
+  /**
+   * Opens a snapshot file for reads, checking its rows against its id first unless `verify` is
+   * false; an error is printed as `CODE: message` and exits 1.
+   */
   readonly openSnapshot: (
     path: string,
+    options: { readonly verify: boolean },
   ) => Result<OpenedSnapshot, HabitatError> | Promise<Result<OpenedSnapshot, HabitatError>>;
   /**
    * Builds the handler for `/mcp` from the service and the same reach lists the API checks;
@@ -53,23 +57,26 @@ export interface ServeDependencies {
   readonly serializeStatus?: (status: StatusAnswer) => string;
 }
 
-const usage = `Usage: habitat serve --snapshot <file> [--host <address>] [--port <n>]
+const usage = `Usage: habitat serve --snapshot <file> [--host <address>] [--port <n>] [--no-verify]
 
 Serves the HTTP API (/v1/facts, /v1/search, /v1/passages, /v1/history, /v1/status,
 /healthz) and MCP over Streamable HTTP at /mcp, over one snapshot file, until SIGINT
-or SIGTERM. Prints the address it listens on.
+or SIGTERM. Prints the address it listens on. Before serving it checks the file as
+habitat snapshot verify does and refuses one whose rows do not give its id.
 
 Options:
   --snapshot <file>  The snapshot to serve. Env HABITAT_SNAPSHOT.
   --host <address>   Address to bind. Env HABITAT_HOST. Default ${DEFAULT_HOST}.
   --port <n>         Port to bind, 0 for any free port. Env HABITAT_PORT. Default ${String(DEFAULT_PORT)}.
+  --no-verify        Serve without checking the rows (for a large file already verified).
   -h, --help         Show this message.
 
 Env HABITAT_ALLOWED_HOSTS and HABITAT_ALLOWED_ORIGINS take comma-separated values to allow
 besides the loopback names, such as habitat:8787. Env HABITAT_MODEL_DIR names the folder
 holding the dense model. Search fuses dense and lexical ranks only when the snapshot was
-built with HABITAT_MODEL_DIR set (habitat snapshot build) and the model loads; otherwise
-it is lexical only and /v1/status says why.
+built with vectors (by habitat demo or habitat snapshot build, with HABITAT_MODEL_DIR set
+and the optional model runtime installed) and the model loads; otherwise it is lexical
+only and /v1/status says why.
 `;
 
 interface ServeSettings {
@@ -78,6 +85,7 @@ interface ServeSettings {
   readonly port: number;
   readonly allowedHosts: readonly string[];
   readonly allowedOrigins: readonly string[];
+  readonly verify: boolean;
 }
 
 function list(value: string | undefined): string[] {
@@ -104,6 +112,7 @@ function settings(
       snapshot: { type: 'string' },
       host: { type: 'string' },
       port: { type: 'string' },
+      'no-verify': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -133,6 +142,7 @@ function settings(
     port,
     allowedHosts: list(env.HABITAT_ALLOWED_HOSTS),
     allowedOrigins: list(env.HABITAT_ALLOWED_ORIGINS),
+    verify: values['no-verify'] !== true,
   });
 }
 
@@ -176,7 +186,7 @@ export function createServeCommand(deps: ServeDependencies): Command {
         return 0;
       }
       const config = parsed.value;
-      const opened = await deps.openSnapshot(config.snapshot);
+      const opened = await deps.openSnapshot(config.snapshot, { verify: config.verify });
       if (!opened.ok) {
         return reportError(io, opened.error);
       }

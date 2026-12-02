@@ -20,7 +20,7 @@ export const MAX_BODY_BYTES = 64 * 1024;
 export const MAX_DRAIN_BYTES = 1024 * 1024;
 
 /** Most JSON-RPC messages one request may carry. */
-export const MAX_BATCH_SIZE = 1;
+const MAX_BATCH_SIZE = 1;
 
 /** Who may reach the endpoint, beyond loopback hosts and origins. */
 export interface Reachability {

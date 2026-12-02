@@ -59,7 +59,14 @@ export function readFixtureLog(dir: string): Result<ReplayLog, HabitatError> {
   try {
     json = JSON.parse(readFileSync(path, 'utf8'));
   } catch (error) {
-    const reason = error instanceof Error ? error.message.split('\n')[0] : String(error);
+    // The message names the path already, so a file system error adds only its code.
+    const { code } = error as { code?: unknown };
+    const reason =
+      typeof code === 'string'
+        ? code
+        : error instanceof Error
+          ? error.message.split('\n')[0]
+          : String(error);
     return err(badFixtures(`cannot read ${path} (${String(reason)}); pass a fixture directory.`));
   }
   const parsed = manifestShape.safeParse(json);

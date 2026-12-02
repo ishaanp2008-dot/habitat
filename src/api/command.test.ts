@@ -151,8 +151,9 @@ describe('serve command', () => {
     [['--snapshot', 'a', '--port=-1'], 'port must be an integer'],
     [['--snapshot', 'a', '--port', '80x'], 'port must be an integer'],
     [['--snapshot', 'a', '--host', ''], 'host must not be empty'],
-    [['--snapshot', 'a', '--verbose'], "Unknown option '--verbose'"],
-    [['--snapshot', 'a', 'extra'], 'Unexpected argument'],
+    [['--snapshot', 'a', '--verbose'], "unknown option '--verbose'"],
+    [['--snapshot', 'a', '--port', '-1'], "option '--port' argument is ambiguous"],
+    [['--snapshot', 'a', 'extra'], 'unexpected argument'],
   ])('%j is a usage error: %s', async (argv, reason) => {
     const { deps, opened } = opener();
     const { io, stderr } = harness();

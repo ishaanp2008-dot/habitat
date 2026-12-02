@@ -9,13 +9,13 @@ import type {
   RecordId,
 } from '../contracts/ids.ts';
 
-// Hand-built answers for the answer module's tests. The fact repeats the spec's example line; the
-// passage and hit texts are made up for the test that uses them.
+// Hand-built answers for the answer module's tests. The fact carries the values of Apple's fiscal
+// 2023 10-K; the passage and hit texts are made up for the test that uses them.
 
 /** A record id made of one repeated hex digit. */
 export const idOf = (digit: string): RecordId => digit.repeat(64) as RecordId;
 
-/** Apple's fiscal 2023 revenue as the spec's compact-text example states it. */
+/** Apple's fiscal 2023 revenue as its 10-K reported it, with `overrides` applied. */
 export function sampleFact(overrides: Partial<FactAnswer> = {}): FactAnswer {
   return {
     id: idOf('a'),

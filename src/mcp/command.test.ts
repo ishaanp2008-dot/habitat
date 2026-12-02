@@ -45,9 +45,9 @@ describe('habitat mcp', () => {
   it.each([
     ['no --snapshot', [], '--snapshot <file> is required'],
     ['an empty --snapshot', ['--snapshot', ''], '--snapshot <file> is required'],
-    ['--snapshot with no value', ['--snapshot'], "Option '--snapshot <value>' argument missing"],
-    ['an unknown option', ['--snapshot', 'a', '--port', '1'], "Unknown option '--port'"],
-    ['a positional argument', ['--snapshot', 'a', 'extra'], "Unexpected argument 'extra'"],
+    ['--snapshot with no value', ['--snapshot'], "option '--snapshot <value>' argument missing"],
+    ['an unknown option', ['--snapshot', 'a', '--port', '1'], "unknown option '--port'"],
+    ['a positional argument', ['--snapshot', 'a', 'extra'], "unexpected argument 'extra'"],
   ])('exits 2 with one usage line on stderr for %s', async (_, argv, message) => {
     const { open, paths } = opener();
     const command = mcpCommand({ openService: open });

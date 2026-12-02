@@ -67,7 +67,7 @@ export function fakeService(): FakeService {
 }
 
 /** The envelope the fake returns for `method`. */
-export function fakeEnvelope(method: string, known: Known, text: string): Envelope {
+function fakeEnvelope(method: string, known: Known, text: string): Envelope {
   return {
     format: ANSWER_FORMAT,
     snapshot: FAKE_SNAPSHOT,

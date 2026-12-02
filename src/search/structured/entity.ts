@@ -11,13 +11,13 @@ import { nameScore, nameWords, normalizeName } from './names.ts';
  * at most four ("Tootsie Roll" for Tootsie Roll Industries), and one word of a longer name, such
  * as "Industries" or "Roll" for Tootsie Roll Industries, names nothing.
  */
-export const MIN_NAME_SCORE = 600_000;
+const MIN_NAME_SCORE = 600_000;
 
 /**
  * How far, in millionths of a name score, a runner-up may trail the best match and still make the
  * name ambiguous. A name is resolved only when every other candidate trails it by more than this.
  */
-export const NAME_MARGIN = 200_000;
+const NAME_MARGIN = 200_000;
 
 /** Most near names an `outside_corpus` answer lists. */
 export const MAX_NEAR_NAMES = 5;
@@ -102,8 +102,8 @@ function scored(entity: StoredEntity, words: readonly string[]): number {
  * Each candidate scores the best `nameScore` of those names; the best is the answer when it scores
  * at least `MIN_NAME_SCORE` and every other candidate trails it by more than `NAME_MARGIN`.
  * Candidates within the margin make the name ambiguous, and all of them are returned in key
- * order: Habitat never picks one. With no match, the answer lists corpus entities that share a word with the name, which
- * says nothing about whether the entity exists outside the corpus.
+ * order: Habitat never picks one. With no match, the answer lists corpus entities that share a
+ * word with the name, which says nothing about whether the entity exists outside the corpus.
  */
 export function resolveEntity(
   reader: StoreReader,

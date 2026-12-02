@@ -10,7 +10,7 @@ import { parseCitation } from './structured/citation.ts';
 import { parseFactQuery, type FactQuery } from './structured/query.ts';
 
 /** Chunks read per lexical query; passages are then ranked by their best chunk. */
-export const CHUNK_POOL = 400;
+const CHUNK_POOL = 400;
 
 /**
  * Where a query goes. A whole-string CFR citation is a passage read; a query the structured

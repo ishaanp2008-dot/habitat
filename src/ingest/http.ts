@@ -7,10 +7,10 @@ import { DEFAULT_RETRY_POLICY, parseRetryAfter, retryDelay, type RetryPolicy } f
 export const DEFAULT_USER_AGENT = 'habitat-dev/0.1';
 
 /** The largest decompressed body accepted: 32 MB. */
-export const MAX_BODY_BYTES = 32 * 1024 * 1024;
+const MAX_BODY_BYTES = 32 * 1024 * 1024;
 
 /** How long one attempt may take, body included. */
-export const DEFAULT_TIMEOUT_MS = 60_000;
+const DEFAULT_TIMEOUT_MS = 60_000;
 
 /** SEC hosts at 5 requests a second (its policy asks for under 10), the eCFR at 1. */
 export const DEFAULT_HOST_RATES: readonly HostRate[] = [
@@ -19,7 +19,7 @@ export const DEFAULT_HOST_RATES: readonly HostRate[] = [
 ];
 
 /** The rate for any host not listed. */
-export const DEFAULT_PER_SECOND = 1;
+const DEFAULT_PER_SECOND = 1;
 
 /**
  * The time sources the client waits on: a monotonic clock for spacing requests, the wall clock
