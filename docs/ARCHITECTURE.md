@@ -163,9 +163,9 @@ in `budget.omittedIds`. The envelope for this request, cut down to the fields di
 ```
 
 `published` is the latest filing or issue date among the snapshot's records, so it moves only when
-data does. Nothing in the envelope reads a clock: the body is a function of the query, the snapshot
-id, `known` and the format version. The value is a decimal string, never a floating-point number
-(`src/core/decimal.ts`).
+data does. Nothing in the envelope reads a clock: the body is computed from the query, which
+carries `known`, from the snapshot file and by the code that renders it, and from nothing else. The
+value is a decimal string, never a floating-point number (`src/core/decimal.ts`).
 
 ### 1.5 The wire
 
@@ -174,7 +174,14 @@ The response carries a strong `ETag`, the first 32 hex digits of a SHA-256 over 
 the route, the canonical query and the format version (`entityTag` in `src/api/etag.ts`). For this
 request the tag is `"516031a7fcf8d06c05a901679037846c"`, and a request with that tag in
 `If-None-Match` gets a 304. A request that pins the snapshot (`snapshot=76a5b1a36e68`) is answered
-with `Cache-Control: public, max-age=31536000, immutable`, since those bytes can never change.
+with `Cache-Control: public, max-age=31536000, immutable`.
+
+The tag covers those four things and no more. The body also depends on the code that renders it and
+on the tables of the file that the snapshot id does not cover (section 3.3), of which the fiscal
+labels decide which period a name such as `FY2023` reads. So equal tags mean equal bodies for one
+build of the code serving one file. A change to the code that alters an answer has to raise the
+format version (`ANSWER_FORMAT` in `src/contracts/envelope.ts`), and nothing enforces that: until
+it is raised, a cache may keep serving the earlier bytes under `immutable`.
 
 Over MCP, the same envelope is returned twice: as `structuredContent`, serialized by the same
 function, and as text rendered by `renderCompact` in `src/answer/compact.ts`, which is what a model
@@ -362,21 +369,31 @@ source was last checked, blob hashes and the order of ingest never reach a recor
 manifest. Ingesting the eCFR before the SEC gives the same id as the order above
 (`test/integration/ingest/ingest.test.ts`).
 
-Three kinds of data in a snapshot file are outside the id, for different reasons:
+Four kinds of data in a snapshot file are outside the id, for different reasons:
 
-- **Derived tables** (fiscal labels, text chunks, the full-text index) are pure functions of the
-  records and of code. The manifest carries the versions of that code: a change to a normalizer, to
-  the chunker or to the metric map changes the id, and `serve` and `mcp` refuse a file whose
-  versions differ from the running code's (`codeMismatch` in `src/cli/compose.ts`,
-  `E_SNAPSHOT_CODE_MISMATCH`).
-- **Chunk vectors** depend on model weights that are not in the repository, and are not in the id.
-  Two files with one id can differ in whether they hold vectors, so the `ETag` of a search answer
-  also covers whether ranking was lexical or fused.
+- **Text chunks and the two full-text indexes** are functions of the record rows and of code: the
+  chunker cuts each passage's text, and SQLite's FTS5 indexes the chunks and the concept labels.
+  Verification builds them again and compares (section 3.4). Only the row number each chunk has is
+  free.
+- **Fiscal labels** are computed at ingest, from the company files that run normalized, and are not
+  a function of the record rows alone. A run reads the newest copy of each company file, which can
+  lack a period that an earlier copy held and the records still hold. A batch that changes labels
+  without adding a record is written at the latest commit, so two files with one id can hold
+  different labels, and a file built before such a batch must be rebuilt. Verification does not
+  check them.
+- **Chunk vectors** depend on model weights that are not in the repository. Two files with one id
+  can differ in whether they hold vectors, so the `ETag` of a search answer also covers whether
+  ranking was lexical or fused.
 - **Source states** hold the wall-clock time a source was last checked. Only `/v1/status` serves
   it; the MCP status tool always answers `checkedAt: null`.
 
-The claim is about the id. Two builds of one commit hold the same rows; the bytes of the SQLite
-file are not claimed to be identical.
+The manifest carries the versions of the code that makes the chunks and the labels: a change to a
+normalizer, to the chunker or to the metric map changes the id, and `serve` and `mcp` refuse a file
+whose versions differ from the running code's (`codeMismatch` in `src/cli/compose.ts`,
+`E_SNAPSHOT_CODE_MISMATCH`).
+
+The claim is about the id. Two builds of one commit hold the same record rows; the bytes of the
+SQLite file are not claimed to be identical.
 
 ### 3.4 The file, and checking it
 
@@ -386,10 +403,32 @@ and chunks that commit reads, rebuilds the full-text index over exactly those ch
 journal mode to `delete`, vacuums, and renames the file to its id. The result opens read-only with
 no sidecar files.
 
-`verifySnapshot` in the same file trusts nothing in the file but the rows: it re-encodes and
-re-hashes every record, recounts, recomputes the digest, the manifest and the snapshot id, and
-checks the file's name against it. `habitat snapshot verify` prints `ok` and the id, or exits 1
-with `E_SNAPSHOT_INVALID` and the first row that does not hash to its id.
+`verifySnapshot` in the same file checks the file against its own record rows, in this order:
+
+1. The file holds exactly one snapshot row, and its manifest parses.
+2. Every record row hashes to its id and is no newer than the snapshot.
+3. The counts and the digest of those ids give the stored manifest, and the manifest hashes to the
+   stored snapshot id.
+4. The stored published date is the latest known date of the rows.
+5. The `chunk` rows are exactly what `chunkParagraphs` cuts from each passage's text: the number,
+   the heading, the text and the token estimate of every chunk, with none missing and none left
+   over (`chunkProblem` in `src/store/derived.ts`).
+6. `chunk_fts` indexes exactly the chunk rows. A fresh index with the same columns and tokenizer is
+   built in the connection's temporary schema and compared with the stored one: its settings, every
+   term position, the column sizes of every row and the totals (`fullTextProblem` in the same
+   file). FTS5's own integrity check is not used because it is a write, which a read-only
+   connection refuses.
+7. `concept_fts` holds exactly the newest version of each concept, and its index is compared in
+   the same way.
+8. The file is named by its id.
+
+`habitat snapshot verify` prints `ok` and the id, or exits 1 with `E_SNAPSHOT_INVALID` and a
+message naming the first row or table that failed. Three things it does not check. The fiscal
+labels (`label_set`, `period_label`), for the reason in section 3.3: a file whose `fiscal_year` was
+edited, or whose label rows were deleted, still verifies, and a test in
+`src/store/derived.test.ts` holds that limit in place. The chunk vectors and the source states. And
+which row number each chunk has: renumbering `chunk` and `chunk_fts` together passes. The index
+check builds both indexes again, so its time grows with the size of the index.
 
 ## 4. The data model
 

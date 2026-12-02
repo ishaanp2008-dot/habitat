@@ -11,8 +11,9 @@ command in this repository produces it, and the entry names the command.
 **Decision.** Source files are `.ts`, run by Node's built-in type stripping, checked by `tsc` with
 `noEmit`. Imports carry the `.ts` extension.
 
-**Why.** One file runs unchanged under `node`, under vitest and in CI. Measured on Node 24.22.3 and
-26.13.1: strict `tsc --noEmit` and vitest pass, and plain `node` imports the `.ts` files.
+**Why.** One file runs unchanged under `node`, under vitest and in CI, which runs `npm run check`
+(the type check, the linter, the format check and the tests) on Node 24 and on Node 26
+(`.github/workflows/ci.yml`).
 
 **Rejected.** Emitting JavaScript to `dist/`; tsx; a bundler.
 
@@ -24,9 +25,10 @@ command in this repository produces it, and the entry names the command.
 
 **Decision.** Stores use `DatabaseSync` from `node:sqlite`, through the API common to Node 24 and 26.
 
-**Why.** Both versions bundle SQLite 3.54.1 with FTS5, JSON and WAL, and load it without a flag or
-warning, so the index needs nothing compiled at install time. What the choice costs per request on
-the demo snapshot is in the README's Measured section (`habitat measure latency`).
+**Why.** The SQLite that both versions bundle has FTS5, JSON and WAL, which the tests CI runs on
+both use, and it loads without a flag, so the index needs nothing compiled at install time. What
+the choice costs per request on the demo snapshot is in the README's section of measurements
+(`habitat measure latency`).
 
 **Rejected.** better-sqlite3 (a native build); sqlite-vec.
 
@@ -42,7 +44,7 @@ hashed.
 
 **Why.** Point-in-time reads need known time. In the demo snapshot more than half of all assertions
 repeat a period that an earlier filing already reported, and some of those carry a different value;
-`habitat measure index` prints the counts by class, and the README's Measured section quotes them.
+`habitat measure index` prints the counts by class, and the README quotes them.
 Check time changes on every run; hashing it would change snapshot ids with no change in content.
 
 **Rejected.** One timestamp per fact; overwriting a value when a restatement arrives.
@@ -298,3 +300,101 @@ model is shown.
 
 **Cost.** HTTP clients have the README's route table and the error messages, not a machine-readable
 description.
+
+## 2026-12-01: The first paid run is published as its run folder, and the documents are bound to it
+
+**Decision.** The folder of the first paid benchmark run is committed as the run wrote it, in
+`bench/results/dev-1-claude-sonnet-5-5`: the configuration, the records, the spend ledger and the
+transcripts. The README and `docs/BENCHMARK.md` quote the report of that folder as the command
+prints it. `test/docs/results.test.ts` renders the report again and fails unless each quoted block
+matches it byte for byte and every number in the prose around the blocks is one the folder gives.
+`habitat report` with no `--run` reports every run folder under `bench/results`.
+
+**Why.** Every other number in these documents is produced by a command and held by a test. A
+result typed in by hand would be the one figure a reader cannot check, in the place they look
+first. With the records committed, anyone can count them again or cut them another way, and a
+change to the report that moves a figure fails a test.
+
+**Rejected.** Publishing the summary table alone; publishing the records without the transcripts,
+which are what show how each arm reached its answers; tidying the folder before committing it.
+
+**Cost.** The repository carries one transcript for each of the run's trials
+(`habitat report --run bench/results/dev-1-claude-sonnet-5-5 --detail` counts them), holding what
+the model wrote, its search queries and the URLs it asked for. The report has to keep reading that
+folder, so a change to the record format must leave it readable. `run.json` records neither the
+date of the run nor the browse arm's settings, and the folder is published with that gap, not
+patched. A short test run made before it is not in the repository, so the two figures the
+documents give for it rest on no record, and the documents say so.
+
+## 2026-12-01: The closed arm is the control for memory, and wrong is counted apart from abstained
+
+**Decision.** The report splits the outcomes on answerable tasks into correct, wrong, abstained
+(the arm answered `not_found`), no submission, and limit or error, and counts unanswerable tasks
+apart. It prints Habitat minus closed accuracy beside Habitat minus browse. With `--detail` it
+marks the tasks the closed arm, which has no tools, answered correctly in every trial, and counts
+each arm's correct trials on the tasks the closed arm did not answer correctly in a majority of its
+trials (`detailOf` in `src/bench/report-detail.ts`). Where every task has the same score it prints
+the count in place of an interval.
+
+**Why.** Accuracy alone hides two things. A wrong number given as an answer and a `not_found` are
+different failures, and telling them apart is what the index's own not-found answers are for. And a
+question the model answers from memory says nothing about any tool: in the committed run the closed
+arm was right in every trial on 8 of the 16 answerable tasks (the same command prints it). The
+control uses an arm the run already has, so it costs nothing more to run.
+
+**Rejected.** Leaving the remembered tasks out of the headline, which would choose the task set
+after seeing the results; a separate test of memory before the run; printing an interval from
+100.0% to 100.0% for an arm that is right on every task, which reads as certainty and is only what
+resampling equal scores gives.
+
+**Cost.** The control is chosen by the run it describes, at 3 trials a task. It has no interval and
+tests nothing, and a task it keeps may still be one the model knows. The default table is wider,
+and the detailed report is long.
+
+## 2026-12-01: Verification rebuilds chunks and full-text indexes, and stops at fiscal labels
+
+**Decision.** `habitat snapshot verify`, and the same check that `serve` and `mcp` make before
+serving, cuts every passage into chunks again and compares them with the `chunk` table, builds both
+full-text indexes again in a temporary schema and compares them with the stored ones, and checks
+that `concept_fts` holds the newest version of each concept (`chunkProblem` and `fullTextProblem`
+in `src/store/derived.ts`). It does not check the fiscal labels.
+
+**Why.** Search reads `chunk_fts`, and before this an edited chunk or index row passed
+verification, because only record rows were hashed. FTS5's own integrity check is a write, which a
+read-only connection refuses, so the check builds a second index and compares the two.
+
+**Rejected.** Putting the derived tables into the snapshot id, which would make the id depend on
+rows that code can rebuild. Recomputing the fiscal labels from the file's records, which would
+refuse files the code builds correctly: a label set is computed from the company files of one
+ingest run, and the records alone do not determine it. A partial check of the labels, which would
+look like more than it is.
+
+**Cost.** The check builds both indexes again, so its time grows with the size of the index;
+`habitat measure index` prints the verify time, and the README quotes it for the demo snapshot.
+`serve` and `mcp` pay it at every start unless `--no-verify` is given. The fiscal labels stay
+unchecked: a file whose labels were edited verifies, and a test in `src/store/derived.test.ts`
+holds that limit in place so that it cannot be forgotten.
+
+## 2026-12-01: A live benchmark run checks its cap against every arm's first request
+
+**Decision.** Before the key is read and before any trial starts, `habitat bench run` works out for
+each arm the most the budget guard would hold before a trial's first request, and refuses a cap
+below the largest of them in one line that names the arm and the smallest cap that would pass. The
+amount is not computed by a second formula. The trial loop itself is run once per task against a
+guard that refuses every reservation and keeps the largest amount it was asked for
+(`RefusingGuard` in `src/agent/cost.ts`). The estimate block prints the reservations.
+
+**Why.** The guard's reservation for a browse request assumes that every search and fetch the
+request is allowed returns its largest result, which comes to dollars where a trial costs cents
+(`habitat bench run --estimate --search-result-tokens <n>` prints the reservation). Without the
+check, a run with a smaller cap started, recorded its first browse trial as `E_BUDGET_CAP` and
+stopped, having said nothing before it began.
+
+**Rejected.** Writing the reservation formula a second time in the command line code, where it
+could drift from the loop's; lowering the worst case to a likelier figure, which would let a run
+cross its cap.
+
+**Cost.** A live run, and an estimate that prints reservations, starts one more `habitat mcp`
+server and stops it, because the habitat arm's tool list is part of its first prompt. The check
+covers one first request with nothing else spent or held, so a resumed folder, or `--concurrency`
+above 1, can still be stopped by the guard part way.

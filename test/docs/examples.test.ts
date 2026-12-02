@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
@@ -36,7 +37,15 @@ import { encodeDraft, encodeManifest, recordIdOf } from '../../src/store/identit
 import { CHUNK_TOKEN_LIMIT } from '../../src/text/chunk.ts';
 import { DEV_TASKS, FIXTURE_BLOBS, habitat } from '../integration/bench/cli.ts';
 import { DEMO_SNAPSHOT_ID } from '../integration/e2e/demo-snapshot.ts';
-import { DOC_FILES, inlineCode, oneLine, readRepoFile, repoRoot, tableRows } from './markdown.ts';
+import {
+  DOC_FILES,
+  fences,
+  inlineCode,
+  oneLine,
+  readRepoFile,
+  repoRoot,
+  tableRows,
+} from './markdown.ts';
 
 // Every answer, id and figure the documents quote is produced again here, from the demo snapshot
 // built out of the committed fixtures, and compared with the text of the document. If a fixture,
@@ -206,6 +215,63 @@ describe('answers the documents quote', () => {
     }
   });
 
+  it('README: the figure of the two clocks, filing by filing and read by read', () => {
+    const figure =
+      fences(readme).find((fence) => fence.lang === 'mermaid' && fence.text.includes('Known time'))
+        ?.text ?? '';
+    const payable = { entities: ['AAPL'], metrics: ['accounts_payable'], periods: ['FY2017'] };
+    const filings = history({
+      entity: 'AAPL',
+      metric: 'accounts_payable',
+      period: 'FY2017',
+    }).history.flatMap((row) => (row.kind === 'fact' ? [row] : []));
+    expect(filings).toHaveLength(5);
+    expect(oneLine(readme)).toContain('which five filings reported and the last one changed');
+    expect(figure).toContain(`Apple accounts payable at ${filings[0]?.end ?? 'none'}"]`);
+    // Each filing is in a node that gives its date, its form, the value it reported and its class.
+    for (const row of filings) {
+      const { filed, form } = row.source;
+      expect(figure).toMatch(
+        new RegExp(`\\["[^"]*${filed}[^"]*, ${form}<br/>${row.value}<br/>${row.class}"\\]`),
+      );
+    }
+    expect(filings.map((row) => row.class)).toEqual([
+      'first',
+      'confirmed',
+      'confirmed',
+      'confirmed',
+      'changed',
+    ]);
+
+    // The day before the first filing, nothing is known yet.
+    const dayBefore = '2017-11-02';
+    expect(filings[0]?.source.filed).toBe('2017-11-03');
+    const before = facts({ ...payable, known: dayBefore });
+    expect(before.facts).toHaveLength(0);
+    expect(secondLine(renderCompact(before))).toContain('| after_coverage (coverage) |');
+    expect(figure).toContain(`read with known ${dayBefore}`);
+    expect(figure).toContain('"not found: after_coverage"');
+
+    const midway = '2018-06-30';
+    const seen = filings.filter((row) => row.source.filed <= midway);
+    const then = facts({ ...payable, known: midway }).facts[0];
+    expect(seen).toHaveLength(3);
+    expect(figure).toContain(`read with known ${midway}`);
+    expect(figure).toContain(`sees the filings up to ${seen.at(-1)?.source.filed ?? ''}`);
+    expect(figure).toContain(
+      `"${then?.value ?? ''}<br/>from the ${then?.source.form ?? ''} filed ` +
+        `${then?.source.filed ?? ''}"`,
+    );
+
+    const now = facts(payable).facts[0];
+    expect(now?.source.filed).toBe(filings.at(-1)?.source.filed);
+    expect(figure).toContain(
+      `"${now?.value ?? ''}, ${String(now?.changes.changed ?? 0)} changed<br/>from the ` +
+        `${now?.source.form ?? ''} filed ${now?.source.filed ?? ''}"`,
+    );
+    expect(then?.value).not.toBe(now?.value);
+  });
+
   it('README and DESIGN: one period filed under three fiscal years in the fixture', () => {
     interface Row {
       readonly start?: string;
@@ -367,6 +433,31 @@ describe('benchmark output the documents quote', () => {
     }
     const total = /^Estimated total: .+$/m.exec(estimate.out)?.[0] ?? 'none';
     expect(benchmark).toContain(total);
+    // Without --search-result-tokens the browse arm's bound is unknown, so no reservation is shown.
+    expect(estimate.out).not.toContain('First-request reservation');
+  }, 120_000);
+
+  it('BENCHMARK: the first-request reservations, and the refusal of a cap below them', async () => {
+    const base = ['bench', 'run', '--tasks', DEV_TASKS, '--snapshot', snapshotPath];
+    const bounds = ['--search-result-tokens', '20000'];
+    const estimate = await habitat([...base, '--estimate', ...bounds]);
+    expect(estimate.err).toBe('');
+    const lines = estimate.out.trimEnd().split('\n').slice(-2);
+    expect(lines[0]).toMatch(/^First-request reservation, /);
+    expect(lines[1]).toMatch(/^A live run needs --budget /);
+    expect(benchmark).toContain(lines.join('\n'));
+    expect(oneLine(benchmark)).toContain(
+      `with \`${bounds.join(' ')}\` and the default \`--fetch-tokens\``,
+    );
+
+    const out = join(scratch.path, 'refused');
+    const refused = await habitat([...base, '--out', out, '--budget', '3', ...bounds]);
+    expect(refused.code).toBe(2);
+    expect(refused.out).toBe('');
+    expect(refused.err.trimEnd().split('\n')).toHaveLength(1);
+    expect(benchmark).toContain(refused.err.trimEnd());
+    expect(oneLine(benchmark)).toContain('with exit status 2 and one line. With `--budget 3`');
+    expect(existsSync(out)).toBe(false);
   }, 120_000);
 });
 

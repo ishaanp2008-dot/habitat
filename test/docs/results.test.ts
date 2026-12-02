@@ -1,0 +1,565 @@
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { promptTokens } from '../../src/agent/model.ts';
+import { formatMicroUsd } from '../../src/bench/format.ts';
+import { formatCount } from '../../src/bench/measure/common.ts';
+import { parseRecords } from '../../src/bench/records.ts';
+import { reportRun } from '../../src/cli/report.ts';
+import { memoryIo } from '../../src/cli/testing.ts';
+import type { ArmName } from '../../src/contracts/bench.ts';
+import {
+  numbersIn,
+  oneLine,
+  prose,
+  quotedBlocks,
+  readRepoFile,
+  repoRoot,
+  section,
+  tableRows,
+  withoutQuotedBlocks,
+} from './markdown.ts';
+
+// The benchmark results the documents quote, against the run folder committed in bench/results.
+// The report is rendered here from that folder with the function `habitat report` prints with, so
+// a block quoted in a document must be what the command prints for the committed records, and a
+// number in the prose around it must be one the report or the folder gives.
+
+const RUN = 'bench/results/dev-1-claude-sonnet-5-5';
+
+function rendered(detail: boolean): string {
+  const block = reportRun(memoryIo(repoRoot), join(repoRoot, RUN), { detail });
+  if (!block.ok) {
+    throw new Error(block.error.message);
+  }
+  return block.value;
+}
+
+const report = rendered(false);
+const detailed = rendered(true);
+
+const readme = readRepoFile('README.md');
+const benchmark = readRepoFile('docs/BENCHMARK.md');
+// The first screen of the README: everything above its first section heading.
+const firstScreen = readme.split('\n## ')[0] ?? '';
+const readmeResults = section(readme, 'Benchmark results');
+const status = section(benchmark, '1. Status');
+const dryRun = section(benchmark, '12. The dry run');
+const benchmarkResults = section(benchmark, '14. Results of the first paid run');
+
+interface RunConfig {
+  readonly model: string;
+  readonly arms: readonly ArmName[];
+  readonly trials: number;
+  readonly taskFile: string;
+  readonly snapshot: string;
+  readonly capMicroUsd: number;
+}
+
+interface TaskFile {
+  readonly tasks: readonly {
+    readonly id: string;
+    readonly question: string;
+    readonly gold: { readonly kind: string; readonly value?: unknown };
+  }[];
+}
+
+const config = JSON.parse(readRepoFile(`${RUN}/run.json`)) as RunConfig;
+const { tasks } = JSON.parse(readRepoFile(config.taskFile)) as TaskFile;
+const records = parseRecords(readRepoFile(`${RUN}/records.jsonl`));
+const ledger = readRepoFile(`${RUN}/spend.jsonl`)
+  .split('\n')
+  .filter((line) => line !== '')
+  .map((line) => (JSON.parse(line) as { microUsd: number }).microUsd);
+
+const sum = (values: readonly number[]): number =>
+  values.reduce((total, value) => total + value, 0);
+const ofArm = (arm: ArmName): typeof records => records.filter((record) => record.arm === arm);
+const requests = (arm: ArmName): number => sum(ofArm(arm).map((record) => record.requests));
+const recordedMicroUsd = sum(records.map((record) => record.costMicroUsd));
+const dollars = (microUsd: number, digits: number): string =>
+  formatMicroUsd(BigInt(microUsd), digits);
+const habitatCacheReads = sum(ofArm('habitat').map((record) => record.usage.cacheReadTokens));
+const habitatPrompt = sum(ofArm('habitat').map((record) => promptTokens(record.usage)));
+
+interface TranscriptEvent {
+  readonly kind: string;
+  readonly name?: string;
+  readonly isError?: boolean;
+  readonly text?: string;
+  readonly input?: { readonly known?: unknown };
+}
+
+function habitatTranscriptEvents(): TranscriptEvent[] {
+  return readdirSync(join(repoRoot, RUN, 'transcripts'))
+    .filter((name) => name.includes('.habitat.'))
+    .sort()
+    .flatMap((name) =>
+      readRepoFile(`${RUN}/transcripts/${name}`)
+        .split('\n')
+        .filter((line) => line !== '')
+        .map((line) => JSON.parse(line) as TranscriptEvent),
+    );
+}
+
+// The browse arm's results by the companies a question names. A fact question names each company
+// with its CIK, written after the company's name; a regulation question names none.
+const answerableTasks = tasks.filter((task) => task.gold.kind !== 'not_found');
+const companyNames = new Map<string, string>();
+const tasksByCompanies = new Map<string, Set<string>>();
+for (const task of answerableTasks) {
+  const named = [...task.question.matchAll(/([A-Z][\w.]*(?: [A-Z][\w.]*)*) \(CIK (\d+)/g)];
+  for (const [, name = '', cik = ''] of named) {
+    companyNames.set(cik, name);
+  }
+  const key = [...new Set(named.map((match) => match[2]))].sort().join('+');
+  tasksByCompanies.set(key, (tasksByCompanies.get(key) ?? new Set()).add(task.id));
+}
+const cikOf = (word: string): string =>
+  [...companyNames].find(([, name]) => name.toLowerCase().startsWith(word.toLowerCase()))?.[0] ??
+  'none';
+const apple = tasksByCompanies.get(cikOf('Apple')) ?? new Set<string>();
+const tootsie = tasksByCompanies.get(cikOf('Tootsie Roll')) ?? new Set<string>();
+const both =
+  tasksByCompanies.get([cikOf('Apple'), cikOf('Tootsie Roll')].sort().join('+')) ??
+  new Set<string>();
+const noCompany = tasksByCompanies.get('') ?? new Set<string>();
+const browseOn = (among: ReadonlySet<string>): typeof records =>
+  ofArm('browse').filter((record) => among.has(record.task));
+const browseCorrect = (among: ReadonlySet<string>): number =>
+  browseOn(among).filter((record) => record.outcome === 'correct').length;
+const browseOf = (among: ReadonlySet<string>): string =>
+  `${String(browseCorrect(among))} of ${String(among.size * config.trials)}`;
+const factTasks = new Set([...apple, ...tootsie, ...both]);
+const browseWrongFacts = browseOn(factTasks).filter((record) => record.outcome === 'wrong');
+const browseWrongCited = browseWrongFacts.filter((record) => record.citationMatch);
+const browseMissesElsewhere = browseOn(noCompany).filter((record) => record.outcome !== 'correct');
+const byCompanyNumbers = [
+  apple.size,
+  tootsie.size,
+  browseCorrect(apple),
+  browseCorrect(tootsie),
+  browseCorrect(both),
+  apple.size * config.trials,
+  tootsie.size * config.trials,
+  both.size * config.trials,
+  browseWrongFacts.length,
+  browseWrongCited.length,
+  browseMissesElsewhere.length,
+].map(String);
+
+// The numbers a section states in its own words. Left out, because other tests hold them: the
+// quoted blocks (compared byte for byte), dates, the short snapshot id, references to numbered
+// sections, and the numbers of a numbered list.
+function statedNumbers(text: string): string[] {
+  const plain = prose(withoutQuotedBlocks(text))
+    .replace(/^\s*\d+\. /gm, ' ')
+    .replace(/\d{4}-\d{2}-\d{2}/g, ' ')
+    .replace(/\b[0-9a-f]{12}\b/g, ' ')
+    .replace(/\b[Ss]ections? \d+(?:(?:, | and )\d+)*/g, ' ');
+  return numbersIn(plain);
+}
+
+describe('the run folder the documents report', () => {
+  it('is the run the documents say it is', () => {
+    expect(config.model).toBe('claude-sonnet-5-5');
+    expect(config.taskFile).toBe('bench/tasks/dev.json');
+    expect(config.arms).toEqual(['habitat', 'browse', 'closed']);
+    expect(tasks).toHaveLength(18);
+    expect(records).toHaveLength(tasks.length * config.arms.length * config.trials);
+    const trials = String(records.length);
+    const cap = dollars(config.capMicroUsd, 2);
+    const cost = dollars(recordedMicroUsd, 4);
+    expect(oneLine(readmeResults)).toContain(
+      `${trials} trials, under a spending cap of ${cap}, and its records add up to ${cost}`,
+    );
+    expect(oneLine(benchmarkResults)).toContain(`${trials} trials, under a cap of ${cap}`);
+    expect(oneLine(benchmarkResults)).toContain(`snapshot ${config.snapshot.slice(0, 12)}`);
+    for (const text of [firstScreen, readmeResults, status, benchmarkResults]) {
+      expect(text).toContain(`\`${config.model}\``);
+    }
+  });
+
+  it('holds the requests, cache reads and totals BENCHMARK section 14 states', () => {
+    const text = oneLine(benchmarkResults);
+    const habitat = ofArm('habitat').length;
+    expect(requests('browse')).toBe(ofArm('browse').length);
+    expect(requests('closed')).toBe(ofArm('closed').length);
+    expect(text).toContain(`one request per trial, ${String(requests('browse'))} in all`);
+    expect(text).toContain(
+      `made ${String(requests('habitat'))} requests in its ${String(habitat)} trials`,
+    );
+    expect(text).toContain(
+      `the model made ${String(requests('habitat'))} in ${String(habitat)} trials`,
+    );
+    expect(text).toContain(
+      `${formatCount(habitatCacheReads)} of the arm's ${formatCount(habitatPrompt)} prompt ` +
+        'tokens were cache reads',
+    );
+    const prices = JSON.parse(readRepoFile('bench/prices.json')) as {
+      models: { model: string; input: number; cacheRead: number }[];
+    };
+    const model = prices.models.find((entry) => entry.model === config.model);
+    expect((model?.input ?? 0) / (model?.cacheRead ?? 1)).toBe(20);
+    expect(text).toContain('prices at a twentieth of that rate');
+    expect(text).toContain(
+      `The records add up to ${formatCount(recordedMicroUsd)} micro-dollars. The ledger ` +
+        `\`spend.jsonl\` adds up to ${formatCount(sum(ledger))}, because it rounds each of its ` +
+        `${String(ledger.length)} responses up`,
+    );
+  });
+
+  it('holds the outcomes the README and BENCHMARK state in their own words', () => {
+    const answerable = new Set(
+      tasks.filter((task) => task.gold.kind !== 'not_found').map((task) => task.id),
+    );
+    const count = (
+      arm: ArmName,
+      outcome: string,
+      among: ReadonlySet<string> = answerable,
+    ): number =>
+      ofArm(arm).filter((record) => among.has(record.task) && record.outcome === outcome).length;
+    const trials = (among: ReadonlySet<string>): number => among.size * config.trials;
+    const of = (arm: ArmName, among: ReadonlySet<string>): string =>
+      `${String(count(arm, 'correct', among))} of ${String(trials(among))}`;
+
+    const reading = oneLine(readmeResults);
+    expect(reading).toContain(`right in every answerable trial**, ${of('habitat', answerable)}`);
+    expect(reading).toContain(
+      `right in ${of('browse', answerable)} and gave a wrong answer in the other ` +
+        `${String(count('browse', 'wrong'))}.`,
+    );
+    expect(count('browse', 'abstained')).toBe(0);
+    expect(reading).toContain(
+      `right in ${String(count('closed', 'correct'))}, wrong in ` +
+        `${String(count('closed', 'wrong'))} and answered \`not_found\` in ` +
+        `${String(count('closed', 'abstained'))}.`,
+    );
+    expect(oneLine(status)).toContain(
+      `right in ${of('habitat', answerable)} trials with the index, in ` +
+        `${of('browse', answerable)} with web search and fetch, and in ` +
+        `${of('closed', answerable)} with no tools`,
+    );
+
+    // The closed arm has no tool, so what it gets right it knew.
+    const closedCorrect = (task: string): number => count('closed', 'correct', new Set([task]));
+    const remembered = [...answerable].filter((task) => closedCorrect(task) === config.trials);
+    const known = `${String(remembered.length)} of the ${String(answerable.size)}`;
+    expect(oneLine(firstScreen)).toContain(`${known} answerable tasks correctly in every trial`);
+    expect(reading).toContain(`The closed arm answered ${known} correctly in every trial`);
+    expect(oneLine(status)).toContain(`answered ${known} correctly in every trial`);
+    const rest = new Set([...answerable].filter((task) => closedCorrect(task) * 2 < config.trials));
+    expect(reading).toContain(
+      `On the ${String(rest.size)} answerable tasks the closed arm got right in at most 1 of 3 ` +
+        `trials, the counts of correct trials are habitat ${of('habitat', rest)}, browse ` +
+        `${of('browse', rest)} and closed ${of('closed', rest)}.`,
+    );
+
+    const browse = ofArm('browse');
+    const noTool = browse.filter((record) =>
+      record.toolCalls.every(([name]) => name === 'submit_answer'),
+    );
+    const idle = `${String(noTool.length)} of its ${String(browse.length)} trials`;
+    expect(reading).toContain(`In ${idle} it called no tool but`);
+
+    // What the browse arm fetched and searched, from the rows the detailed report prints.
+    const rows = tableRows(detailed);
+    const cell = (prefix: readonly string[]): string =>
+      rows.find((row) => prefix.every((value, i) => row[i] === value))?.[prefix.length] ?? 'none';
+    const fetches = cell(['browse', 'web_fetch']);
+    const refusedFetches = cell(['browse', 'web_fetch', 'url_not_in_prior_context']);
+    expect(reading).toContain(
+      `It made ${fetches} fetch attempts in all, and ${refusedFetches} of them came back with`,
+    );
+    const threats = oneLine(section(benchmark, '10. Threats to validity'));
+    expect(threats).toContain(`answered ${known} answerable tasks correctly in every trial`);
+    expect(threats).toContain(
+      `in ${idle}, and ${refusedFetches} of its ${fetches} fetch attempts came back with`,
+    );
+    expect(oneLine(benchmarkResults)).toContain(
+      `Of its ${fetches} fetch attempts, ${cell(['browse', 'www.ecfr.gov'])} named ` +
+        `\`www.ecfr.gov\` and ${refusedFetches} came back with \`url_not_in_prior_context\`; ` +
+        `${cell(['browse', 'web_search'])} searches were called and ` +
+        `${String(sum(browse.map((record) => record.usage.webSearchRequests)))} were billed`,
+    );
+
+    expect(oneLine(section(readme, 'Limits'))).toContain(
+      `one run on ${String(tasks.length)} generated tasks`,
+    );
+    expect(oneLine(readRepoFile('DESIGN.md'))).toContain(
+      `right in every trial on ${known} answerable tasks`,
+    );
+  });
+
+  it('holds where the browse arm missed, by company, as both documents state it', () => {
+    // Two companies alone, one task about both, and the regulation tasks, which name none.
+    expect(tasksByCompanies.size).toBe(4);
+    expect(both.size).toBe(1);
+    expect([...noCompany].every((task) => task.startsWith('regulation-'))).toBe(true);
+    const sentence =
+      `on the ${String(apple.size)} answerable tasks about Apple alone the browse arm was right ` +
+      `in ${browseOf(apple)} trials, on the ${String(tootsie.size)} about Tootsie Roll alone in ` +
+      `${browseOf(tootsie)}, and on the one about both in ${browseOf(both)}`;
+    expect(oneLine(readmeResults)).toContain(sentence);
+    expect(oneLine(benchmarkResults)).toContain(sentence);
+
+    // "Most of the gap is in one company": the habitat arm was right in every answerable trial, so
+    // the gap is the browse arm's misses, and most of them are on tasks that name Tootsie Roll.
+    const answerable = new Set(answerableTasks.map((task) => task.id));
+    const misses = browseOn(answerable).filter((record) => record.outcome !== 'correct');
+    expect(misses.every((record) => record.outcome === 'wrong')).toBe(true);
+    const habitatMisses = ofArm('habitat').filter(
+      (record) => answerable.has(record.task) && record.outcome !== 'correct',
+    );
+    expect(habitatMisses).toHaveLength(0);
+    const tootsieMisses = misses.filter(
+      (record) => tootsie.has(record.task) || both.has(record.task),
+    );
+    expect(tootsieMisses.length * 2).toBeGreaterThan(misses.length);
+    const gap = 'Most of the gap between the habitat and browse arms is in one company';
+    expect(oneLine(readmeResults)).toContain(gap);
+    expect(oneLine(benchmarkResults)).toContain(gap);
+
+    // The rest of the misses are every trial of one regulation task.
+    const elsewhere = new Set(browseMissesElsewhere.map((record) => record.task));
+    expect(elsewhere.size).toBe(1);
+    expect(browseMissesElsewhere).toHaveLength(config.trials);
+    expect(tootsieMisses.length + (apple.size * config.trials - browseCorrect(apple))).toBe(
+      misses.length - browseMissesElsewhere.length,
+    );
+    expect(oneLine(benchmarkResults)).toContain(
+      `the other ${String(browseMissesElsewhere.length)} of its ${String(misses.length)} wrong ` +
+        `answers are the ${String(config.trials)} trials of \`${[...elsewhere].join('')}\``,
+    );
+    expect(oneLine(benchmarkResults)).toContain(
+      `Of its ${String(browseWrongFacts.length)} wrong answers on SEC fact tasks, ` +
+        `${String(browseWrongCited.length)} cite a filing the gold was read from and give ` +
+        'another value',
+    );
+  });
+
+  it('holds the refused habitat_facts calls as BENCHMARK section 14 describes them', () => {
+    const events = habitatTranscriptEvents();
+    const refused = events.filter((event) => event.kind === 'tool_result' && event.isError);
+    expect([...new Set(refused.map((event) => event.text))]).toEqual([
+      'E_BAD_INPUT: habitat_facts: known: expected latest, as_reported or a calendar date ' +
+        'YYYY-MM-DD',
+    ]);
+    const calls = events.filter(
+      (event) => event.kind === 'tool_call' && event.name === 'habitat_facts',
+    );
+    // The argument held its own quotation marks: "\"latest\"" where "latest" was meant.
+    const quoted = calls.filter(
+      (event) => typeof event.input?.known === 'string' && /^".*"$/.test(event.input.known),
+    );
+    expect(quoted).toHaveLength(refused.length);
+    const counts =
+      `${String(refused.length)} of its ${String(calls.length)} \`habitat_facts\` calls were ` +
+      'refused with `E_BAD_INPUT`';
+    expect(oneLine(benchmarkResults)).toContain(`${counts}, every one with the same message`);
+    expect(oneLine(readmeResults)).toContain(counts);
+  });
+});
+
+describe('the report blocks the documents quote', () => {
+  it('README: the default block and four detailed sections, byte for byte', () => {
+    const [first, ...sections] = quotedBlocks(readmeResults);
+    expect(first).toBe(report);
+    expect(sections.map((block) => block.split('\n')[0])).toEqual([
+      '### Outcomes by task',
+      '### Tool calls',
+      '### Cost',
+      '### Citations',
+    ]);
+    for (const block of sections) {
+      // A whole section of the detailed report: from its heading to the next heading or the end.
+      const whole = detailed.endsWith(`\n\n${block}`) || detailed.includes(`\n\n${block}\n### `);
+      expect(whole, `"${block.split('\n')[0] ?? ''}" in the README is not what is printed`).toBe(
+        true,
+      );
+    }
+    expect(readmeResults).toContain(`\`npm run habitat -- report --run ${RUN}\``);
+  });
+
+  it('BENCHMARK: the whole detailed report, byte for byte', () => {
+    expect(quotedBlocks(benchmarkResults)).toEqual([detailed]);
+    expect(oneLine(benchmarkResults)).toContain(
+      `\`npm run habitat -- report --run ${RUN} --detail\``,
+    );
+    expect(detailed.startsWith(report)).toBe(true);
+    // Nothing else in either document is quoted this way, so nothing quoted escapes these tests.
+    expect(quotedBlocks(readme)).toHaveLength(5);
+    expect(quotedBlocks(benchmark)).toHaveLength(1);
+  });
+
+  it('README: the headline table is six columns of the report table', () => {
+    const [printedHeader = [], ...printedRows] = tableRows(report);
+    const [header = [], ...rows] = tableRows(firstScreen);
+    expect(header).toEqual([
+      'Arm',
+      'Accuracy (95% CI)',
+      'Correct',
+      'Wrong',
+      'Abstained',
+      'Cost per trial',
+    ]);
+    const columns = header.map((name) => printedHeader.indexOf(name));
+    expect(columns).not.toContain(-1);
+    expect(rows).toEqual(printedRows.map((row) => columns.map((column) => row[column])));
+    expect(firstScreen).toContain(`\`npm run habitat -- report --run ${RUN}\``);
+  });
+});
+
+describe('the prose around the results', () => {
+  // The test run made before the paid run was stopped by hand and its folder is not committed, so
+  // its two figures are the only ones here that no record gives. The documents say so.
+  const unrecorded = ['28', '0.3189'];
+
+  const fromRecords = [
+    String(records.length),
+    dollars(config.capMicroUsd, 2).replace('$', ''),
+    String(requests('habitat')),
+    formatCount(habitatCacheReads),
+    formatCount(habitatPrompt),
+    formatCount(recordedMicroUsd),
+    formatCount(sum(ledger)),
+    String(ledger.length),
+    ...byCompanyNumbers,
+  ];
+  // Section 12 quotes the dry-run estimate, which examples.test.ts holds to the command's output.
+  const allowed = new Set([
+    ...numbersIn(detailed),
+    ...fromRecords,
+    ...numbersIn(dryRun),
+    ...unrecorded,
+  ]);
+
+  it('states no number that the report, the run folder or the estimate does not give', () => {
+    const texts = { firstScreen, readmeResults, status, benchmarkResults };
+    for (const [name, text] of Object.entries(texts)) {
+      const stated = statedNumbers(text);
+      expect(stated.length, name).toBeGreaterThan(4);
+      for (const number of stated) {
+        expect(allowed, `"${number}" in ${name} is in no record`).toContain(number);
+      }
+    }
+  });
+
+  it('names the unrecorded test run where it states its figures, and nowhere else', () => {
+    for (const text of [readmeResults, benchmarkResults]) {
+      expect(oneLine(text)).toContain('stopped by hand after 28 trials and $0.3189');
+      expect(oneLine(text)).toContain(
+        'the only ones in this section that no committed record gives',
+      );
+    }
+    // The date of the run is in no record either, and BENCHMARK says so where it states it.
+    expect(oneLine(benchmarkResults)).toContain(
+      'on 2026-12-01 local time (2026-12-02 UTC). The run folder is committed unedited in ' +
+        `\`${RUN}\`. No committed record holds that date`,
+    );
+    expect(oneLine(benchmarkResults)).toContain('those two figures and the date above are');
+    for (const text of [firstScreen, status]) {
+      for (const number of unrecorded) {
+        expect(numbersIn(text)).not.toContain(number);
+      }
+    }
+  });
+
+  it('puts the caution beside the headline, and keeps the two documents consistent', () => {
+    expect(oneLine(firstScreen)).toContain('the index is right on them by construction');
+    expect(oneLine(firstScreen)).toContain(
+      `The intervals in the table resample those ${String(answerableTasks.length)} tasks, about ` +
+        'two companies and one regulation section, and are exploratory.',
+    );
+    // The README quotes part of the report and of the cautions; BENCHMARK quotes all of both.
+    expect(oneLine(firstScreen)).toContain(
+      '[Benchmark results](#benchmark-results) has the report and the main cautions; ' +
+        '[docs/BENCHMARK.md](docs/BENCHMARK.md) quotes the whole report and lists every threat ' +
+        'to validity.',
+    );
+    expect(oneLine(readmeResults)).toContain('The index is right on these tasks by construction.');
+    expect(oneLine(status)).toContain('The index is right on those tasks by construction');
+    expect(oneLine(section(benchmark, '6. Gold, and how far its independence goes'))).toContain(
+      'the index is right on generated tasks by construction',
+    );
+    expect(oneLine(status)).toContain(
+      '**Built, and run once against a paid model: `claude-sonnet-5-5` on the committed ' +
+        'development set.**',
+    );
+  });
+
+  it('BENCHMARK: the table of the estimate beside the recorded cost', () => {
+    const estimated = new Map(tableRows(dryRun).map((row) => [row[0], row.at(-1)]));
+    estimated.set('all arms', /^Estimated total: (\$[\d.]+)\.$/m.exec(dryRun)?.[1]);
+    const cost = tableRows(detailed).filter(
+      (row) => row.length === 7 && row[1]?.startsWith('$') === true,
+    );
+    expect(cost.map((row) => row[0])).toEqual([...config.arms, 'all arms']);
+    expect(tableRows(withoutQuotedBlocks(benchmarkResults))).toEqual([
+      ['Arm', 'Dry-run estimate', 'Recorded cost'],
+      ...cost.map((row) => [row[0], estimated.get(row[0]), row[1]]),
+    ]);
+  });
+});
+
+describe('the task set as the documents describe it', () => {
+  const answerable = tasks.filter((task) => task.gold.kind !== 'not_found');
+  const unanswerable = tasks.filter((task) => task.gold.kind === 'not_found');
+  const regulation = answerable.filter((task) => task.id.startsWith('regulation-'));
+  const facts = answerable.filter((task) => !task.id.startsWith('regulation-'));
+
+  it('is 18 tasks about two companies and one regulation section', () => {
+    const companies = new Set(
+      facts.flatMap((task) => [...task.question.matchAll(/\(CIK (\d+)/g)].map((match) => match[1])),
+    );
+    const sections = new Set(
+      regulation.flatMap((task) => task.question.match(/\d+ CFR \d+\.\d+/g) ?? []),
+    );
+    expect([answerable.length, unanswerable.length]).toEqual([16, 2]);
+    expect([companies.size, sections.size]).toEqual([2, 1]);
+    for (const text of [readmeResults, status]) {
+      expect(oneLine(text)).toMatch(
+        /18 (generated )?tasks about two companies and one regulation section/,
+      );
+    }
+    expect(regulation.filter((task) => task.gold.kind === 'text')).toHaveLength(2);
+    expect(oneLine(benchmark)).toContain('Two of the three in the committed set are answered yes');
+    // The third's gold is the day the question names: the version in force then began that day.
+    const dated = regulation.filter((task) => task.gold.kind === 'date');
+    expect(dated).toHaveLength(1);
+    const asked = /in force on (\d{4}-\d{2}-\d{2})/.exec(dated[0]?.question ?? '')?.[1];
+    expect(dated[0]?.gold.value).toBe(asked);
+    expect(oneLine(section(benchmark, '5. Tasks'))).toContain(
+      'The third asks for the start date of the version in force on the day that version began, ' +
+        'so its answer is the date in the question.',
+    );
+    // Accuracy on the set moves in whole trials over every answerable trial.
+    const steps = answerable.length * config.trials;
+    expect(oneLine(section(benchmark, '9. Statistics'))).toContain(
+      `On the committed set, ${String(answerable.length)} answerable tasks with ` +
+        `${String(config.trials)} trials each, accuracy moves in steps of one trial in ` +
+        `${String(steps)} (about ${(100 / steps).toFixed(1)} points)`,
+    );
+  });
+
+  it('has unanswerable tasks that can be told from their wording, as both documents say', () => {
+    for (const task of facts) {
+      expect(task.question, task.id).toContain('(CIK ');
+      expect(task.question, task.id).toContain('XBRL concept');
+    }
+    const future = unanswerable.find((task) => task.id.startsWith('unanswerable-future'));
+    const constructed = unanswerable.find((task) => task.id.startsWith('unanswerable-constructed'));
+    expect(unanswerable).toHaveLength(2);
+    const end = / to (\d{4}-\d{2}-\d{2})\)/.exec(future?.question ?? '')?.[1] ?? '';
+    const cutoff = /on or before (\d{4}-\d{2}-\d{2})/.exec(future?.question ?? '')?.[1] ?? 'none';
+    expect(end > cutoff).toBe(true);
+    expect(constructed?.question).not.toContain('CIK');
+    for (const task of unanswerable) {
+      expect(task.question).not.toContain('XBRL concept');
+    }
+    expect(oneLine(readmeResults)).toContain('can be recognised from the question text');
+    expect(oneLine(section(benchmark, '5. Tasks'))).toContain(
+      'Both can be recognised from the question text alone.',
+    );
+  });
+});

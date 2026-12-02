@@ -3,7 +3,8 @@ Copyright (c) 2026 Ishaan Patel
 
 The code in this repository is under the MIT licence (see LICENSE). This file
 describes what is not code: the data sources Habitat reads, the fixture files
-cut from them that are committed here, and the optional embedding model.
+cut from them that are committed here, the benchmark run committed here, and
+the optional embedding model.
 
 
 1. Data sources
@@ -73,7 +74,25 @@ as <name>.headers. The tests in test/fixtures then no longer skip, and fail
 unless the cuts they make equal the committed fixtures.
 
 
-3. The optional embedding model
+3. The benchmark run committed in this repository
+
+bench/results/dev-1-claude-sonnet-5-5
+
+  The output of one run of the benchmark harness, committed as the harness
+  wrote it: the configuration of the run, one record per trial, the cost of
+  each response and one transcript per trial. The transcripts hold text
+  written by the model claude-sonnet-5-5 through its provider's API, the calls
+  it made to Habitat's tools with their answers, and the search queries and
+  URLs it passed to the provider's web search and fetch tools. They do not hold
+  the pages the provider fetched, which the harness never receives; the
+  model's own text may quote from them. The harness removes the API key of a
+  run from everything it writes.
+
+  The folder is a measurement, not source data. docs/BENCHMARK.md says what it
+  shows and what it does not.
+
+
+4. The optional embedding model
 
 Habitat ships no model weights, in this repository or in its Docker image, and
 needs none: search is lexical unless a model is configured.
@@ -86,7 +105,7 @@ package (Apache-2.0), which is not a dependency of Habitat and is installed
 separately by whoever wants dense search.
 
 
-4. Third-party packages
+5. Third-party packages
 
 The npm packages named in package.json are not redistributed here. Each is
 installed from the registry under its own licence.
