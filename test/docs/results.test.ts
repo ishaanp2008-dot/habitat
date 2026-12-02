@@ -9,6 +9,7 @@ import { reportRun } from '../../src/cli/report.ts';
 import { memoryIo } from '../../src/cli/testing.ts';
 import type { ArmName } from '../../src/contracts/bench.ts';
 import {
+  DOC_FILES,
   numbersIn,
   oneLine,
   prose,
@@ -40,9 +41,12 @@ const detailed = rendered(true);
 
 const readme = readRepoFile('README.md');
 const benchmark = readRepoFile('docs/BENCHMARK.md');
-// The first screen of the README: the opening description, "The problem" and the headline result
-// with its caution, so everything above the section "An example".
-const firstScreen = readme.split('\n## An example\n')[0] ?? '';
+// The first screen of the README: the opening description, the headline result with its chart and
+// its caution, and "The problem", so everything above the section "Try it".
+const FIRST_SCREEN_END = '\n## Try it\n';
+const firstScreen = readme.split(FIRST_SCREEN_END)[0] ?? '';
+/** The chart of the run, which `habitat report --chart` writes and the README shows. */
+const CHART = 'docs/img/benchmark.svg';
 const readmeResults = section(readme, 'Benchmark results');
 const status = section(benchmark, '1. Status');
 const dryRun = section(benchmark, '12. The dry run');
@@ -338,9 +342,9 @@ describe('the run folder the documents report', () => {
         `${String(sum(browse.map((record) => record.usage.webSearchRequests)))} were billed`,
     );
 
-    expect(oneLine(section(readme, 'Limits'))).toContain(
-      `one run on ${String(tasks.length)} generated tasks`,
-    );
+    for (const text of [section(readme, 'Limits'), readRepoFile('docs/LIMITS.md')]) {
+      expect(oneLine(text)).toContain(`one run on ${String(tasks.length)} generated tasks`);
+    }
     expect(oneLine(readRepoFile('DESIGN.md'))).toContain(
       `right in every trial on ${known} answerable tasks`,
     );
@@ -497,34 +501,37 @@ describe('the run folder the documents report', () => {
 });
 
 describe('the report blocks the documents quote', () => {
-  it('README: the default block and four detailed sections, byte for byte', () => {
-    const [first, ...sections] = quotedBlocks(readmeResults);
-    expect(first).toBe(report);
-    expect(sections.map((block) => block.split('\n')[0])).toEqual([
-      '### Outcomes by task',
-      '### Tool calls',
-      '### Cost',
-      '### Citations',
-    ]);
-    for (const block of sections) {
-      // A whole section of the detailed report: from its heading to the next heading or the end.
-      const whole = detailed.endsWith(`\n\n${block}`) || detailed.includes(`\n\n${block}\n### `);
-      expect(whole, `"${block.split('\n')[0] ?? ''}" in the README is not what is printed`).toBe(
-        true,
-      );
-    }
+  it('README: the default block, byte for byte', () => {
+    expect(quotedBlocks(readmeResults)).toEqual([report]);
     expect(readmeResults).toContain(`\`npm run habitat -- report --run ${RUN}\``);
   });
 
   it('BENCHMARK: the whole detailed report, byte for byte', () => {
-    expect(quotedBlocks(benchmarkResults)).toEqual([detailed]);
+    const blocks = quotedBlocks(benchmarkResults);
+    expect(blocks).toEqual([detailed]);
     expect(oneLine(benchmarkResults)).toContain(
       `\`npm run habitat -- report --run ${RUN} --detail\``,
     );
     expect(detailed.startsWith(report)).toBe(true);
-    // Nothing else in either document is quoted this way, so nothing quoted escapes these tests.
-    expect(quotedBlocks(readme)).toHaveLength(5);
+    // The README sends its reader here for the detailed sections, which the block holds whole
+    // because it is the whole report: by task, tool calls, cost and citations among them.
+    const headings = blocks[0]?.match(/^### .+$/gm) ?? [];
+    for (const heading of ['Outcomes by task', 'Tool calls', 'Cost', 'Citations']) {
+      expect(headings, `BENCHMARK section 14 lacks "${heading}"`).toContain(`### ${heading}`);
+    }
+    expect(oneLine(readmeResults)).toContain(
+      'With `--detail` the same command adds outcomes by kind and by task, citations, tool ' +
+        'calls, tool errors and a cost split. Section 14 of ' +
+        '[docs/BENCHMARK.md](docs/BENCHMARK.md) quotes that whole report',
+    );
+    // Nothing else in any document is quoted this way, so nothing quoted escapes these tests.
+    expect(quotedBlocks(readme)).toHaveLength(1);
     expect(quotedBlocks(benchmark)).toHaveLength(1);
+    for (const path of DOC_FILES) {
+      if (path !== 'README.md' && path !== 'docs/BENCHMARK.md') {
+        expect(quotedBlocks(readRepoFile(path)), path).toHaveLength(0);
+      }
+    }
   });
 
   it('README: the headline table is six columns of the report table', () => {
@@ -542,6 +549,32 @@ describe('the report blocks the documents quote', () => {
     expect(columns).not.toContain(-1);
     expect(rows).toEqual(printedRows.map((row) => columns.map((column) => row[column])));
     expect(firstScreen).toContain(`\`npm run habitat -- report --run ${RUN}\``);
+  });
+
+  it('README: the chart above the table, described by the counts the records give', () => {
+    const answerable = new Set(answerableTasks.map((task) => task.id));
+    const count = (arm: ArmName, outcome: string): string =>
+      String(
+        ofArm(arm).filter((record) => answerable.has(record.task) && record.outcome === outcome)
+          .length,
+      );
+    // The browse arm never abstained on an answerable task, so its bar has two parts.
+    expect(count('habitat', 'wrong')).toBe('0');
+    expect(count('habitat', 'abstained')).toBe('0');
+    expect(count('browse', 'abstained')).toBe('0');
+    const image =
+      '![Stacked bars of the outcomes of the ' +
+      `${String(answerable.size * config.trials)} answerable trials of each arm: ` +
+      `${count('habitat', 'correct')} correct with the index; ${count('browse', 'correct')} ` +
+      `correct and ${count('browse', 'wrong')} wrong with web search and fetch; ` +
+      `${count('closed', 'correct')} correct, ${count('closed', 'wrong')} wrong and ` +
+      `${count('closed', 'abstained')} abstained with no tools.](${CHART})`;
+    expect(firstScreen).toContain(image);
+    expect(firstScreen.indexOf(image)).toBeLessThan(firstScreen.indexOf('| Arm '));
+    // The command that writes it is the report command on the committed run folder.
+    const first = oneLine(firstScreen);
+    expect(first).toContain(`\`npm run habitat -- report --run ${RUN}\` prints from the committed`);
+    expect(first).toContain(`the same command with \`--chart ${CHART}\` draws the chart above.`);
   });
 });
 
@@ -602,16 +635,36 @@ describe('the prose around the results', () => {
   });
 
   it('puts the caution beside the headline, and keeps the two documents consistent', () => {
-    expect(oneLine(firstScreen)).toContain('the index is right on them by construction');
-    expect(oneLine(firstScreen)).toContain(
-      `The intervals in the table resample those ${String(answerableTasks.length)} tasks, about ` +
-        'two companies and one regulation section, and are exploratory.',
+    const first = oneLine(firstScreen);
+    expect(first).toContain(
+      'The tasks are generated from the index, so the index is right on them by construction: ' +
+        'that row shows that the model used the index correctly in every trial, and the other ' +
+        'rows show what the same model did on the same questions with web search and with no ' +
+        'tools.',
     );
-    // The README quotes part of the report and of the cautions; BENCHMARK quotes all of both.
-    expect(oneLine(firstScreen)).toContain(
-      '[Benchmark results](#benchmark-results) has the report and the main cautions; ' +
-        '[docs/BENCHMARK.md](docs/BENCHMARK.md) quotes the whole report and lists every threat ' +
-        'to validity.',
+    expect(first).toContain(
+      `The set is small: ${String(tasks.length)} tasks about two companies and one regulation ` +
+        'section, one model, and intervals that are exploratory.',
+    );
+    expect(first).toContain(
+      `counted over the trials on the ${String(answerableTasks.length)} answerable tasks`,
+    );
+    // Why the intervals are exploratory is said once, with the report they belong to.
+    expect(oneLine(readmeResults)).toContain(
+      'The intervals are exploratory: they resample tasks as if the tasks were independent',
+    );
+    // The caution comes before anything else is said: the headline, then it, then the problem.
+    expect(firstScreen.indexOf('by construction')).toBeLessThan(
+      firstScreen.indexOf('\n## The problem\n'),
+    );
+    expect(readme).toContain(FIRST_SCREEN_END);
+    // The README quotes the default report and the main cautions; BENCHMARK quotes all of both.
+    expect(first).toContain(
+      '[Benchmark results](#benchmark-results) has the full report and its cautions.',
+    );
+    expect(oneLine(readmeResults)).toContain(
+      '[docs/BENCHMARK.md](docs/BENCHMARK.md) quotes that whole report, beside the protocol and ' +
+        'every threat to validity.',
     );
     expect(oneLine(readmeResults)).toContain('The index is right on these tasks by construction.');
     expect(oneLine(status)).toContain('The index is right on those tasks by construction');

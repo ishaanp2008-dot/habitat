@@ -298,8 +298,8 @@ model is shown.
 
 **Rejected.** Generating a document nothing reads.
 
-**Cost.** HTTP clients have the README's route table and the error messages, not a machine-readable
-description.
+**Cost.** HTTP clients have the route table of `docs/REFERENCE.md` and the error messages, not a
+machine-readable description.
 
 ## 2026-12-01: The first paid run is published as its run folder, and the documents are bound to it
 

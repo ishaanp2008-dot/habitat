@@ -10,6 +10,9 @@ export const DOC_FILES = [
   'DESIGN.md',
   'docs/ARCHITECTURE.md',
   'docs/BENCHMARK.md',
+  'docs/LIMITS.md',
+  'docs/MEASUREMENTS.md',
+  'docs/REFERENCE.md',
 ] as const;
 
 /** A file of the repository as text, with line endings normalized to `\n`. */

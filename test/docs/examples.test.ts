@@ -57,6 +57,8 @@ const readme = readRepoFile('README.md');
 const design = readRepoFile('DESIGN.md');
 const architecture = readRepoFile('docs/ARCHITECTURE.md');
 const benchmark = readRepoFile('docs/BENCHMARK.md');
+const limits = readRepoFile('docs/LIMITS.md');
+const reference = readRepoFile('docs/REFERENCE.md');
 
 let scratch: ReturnType<typeof scratchDir>;
 let demoOutput: string;
@@ -300,7 +302,10 @@ describe('answers the documents quote', () => {
       .filter((row) => row.start === '2021-09-26' && row.end === '2022-09-24')
       .map((row) => row.fy);
     expect(years).toEqual([2022, 2023, 2024]);
-    expect(oneLine(readme)).toContain('year ended 2022-09-24 appears three times in the fixture');
+    expect(oneLine(readme)).toContain(
+      'year ended 2022-09-24 appears three times in the fixture, under the `fy` values ' +
+        `${years.slice(0, -1).join(', ')} and ${String(years.at(-1))}`,
+    );
     expect(oneLine(design)).toContain(
       'year ended 2022-09-24 appears with `fy` 2022, 2023 and 2024',
     );
@@ -324,10 +329,16 @@ describe('ids the documents quote', () => {
     const { id } = demo.reader.snapshot();
     expect(id).toBe(DEMO_SNAPSHOT_ID);
     expect(readme).toContain(`${id}.habitat`);
+    expect(reference).toContain(`${id}.habitat`);
     expect(architecture).toContain(code(id));
     for (const path of DOC_FILES) {
-      for (const match of readRepoFile(path).matchAll(/\bsnapshot ([0-9a-f]{12})\b/g)) {
+      const text = readRepoFile(path);
+      for (const match of text.matchAll(/\bsnapshot ([0-9a-f]{12})\b/g)) {
         expect(match[1], `${path} quotes snapshot ${match[1] ?? ''}`).toBe(id.slice(0, 12));
+      }
+      // A snapshot file is named by its whole id.
+      for (const match of text.matchAll(/\b([0-9a-f]{64})\.habitat\b/g)) {
+        expect(match[1], `${path} names the file of another snapshot`).toBe(id);
       }
     }
   });
@@ -470,24 +481,31 @@ describe('constants the documents state', () => {
   const seconds = (ms: number): string => String(ms / 1000);
 
   it('README', () => {
-    const text = oneLine(readme);
-    expect(text).toContain(`at most ${String(MAX_FACT_CELLS)} cells`);
-    expect(text).toContain(`${String(METRICS.length)} plain names`);
-    const spans = new Set(inlineCode(readme));
-    for (const name of [...COVERAGE_CODES, ...IN_COVERAGE_CODES]) {
-      expect(spans, `the README does not name ${name}`).toContain(name);
-    }
     const engines = (JSON.parse(readRepoFile('package.json')) as { engines: { node: string } })
       .engines.node;
     const minimum = /^>=(\d+\.\d+)\.0$/.exec(engines)?.[1] ?? 'unknown';
-    expect(text).toContain(`With Node ${minimum} or later`);
+    expect(oneLine(readme)).toContain(`With Node ${minimum} or later`);
+  });
+
+  it('docs/REFERENCE.md', () => {
+    const text = oneLine(reference);
+    expect(text).toContain(`at most ${String(MAX_FACT_CELLS)} cells`);
+    const spans = new Set(inlineCode(reference));
+    for (const name of [...COVERAGE_CODES, ...IN_COVERAGE_CODES]) {
+      expect(spans, `the reference does not name ${name}`).toContain(name);
+    }
     const companies = readRepoFile('corpus/companies.txt')
       .split('\n')
       .filter((line) => /^\d+$/.test(line.trim()));
     expect(text).toContain(`lists ${String(companies.length)} companies`);
-    // The Cache-Control values the Limits quote are the ones the server sends.
+  });
+
+  it('docs/LIMITS.md', () => {
+    expect(oneLine(limits)).toContain(`${String(METRICS.length)} plain names`);
+    // The Cache-Control values the limits quote are the ones the server sends.
+    const spans = new Set(inlineCode(limits));
     for (const value of [PINNED_CACHE_CONTROL, UNPINNED_CACHE_CONTROL, NO_STORE]) {
-      expect(spans, `the README does not quote ${value}`).toContain(value);
+      expect(spans, `the limits do not quote ${value}`).toContain(value);
     }
   });
 
