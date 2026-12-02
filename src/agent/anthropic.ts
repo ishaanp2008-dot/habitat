@@ -41,13 +41,16 @@ export interface AnthropicModelOptions {
   readonly baseUrl?: string;
 }
 
-/** The retry policy every arm shares (protocol section 3): retries after the first attempt. */
+/**
+ * The retry policy every arm shares (docs/BENCHMARK.md, section 3): retries after the first
+ * attempt.
+ */
 export const PROTOCOL_MAX_RETRIES = 4;
-/** The per-attempt timeout every arm shares (protocol section 3), in milliseconds. */
+/** The per-attempt timeout every arm shares (docs/BENCHMARK.md, section 3), in milliseconds. */
 export const PROTOCOL_TIMEOUT_MS = 300_000;
 
 /** The API host requests go to unless a test overrides it. */
-export const DEFAULT_BASE_URL = 'https://api.anthropic.com';
+const DEFAULT_BASE_URL = 'https://api.anthropic.com';
 
 // What an assistant turn needs to be sent back unchanged: the content as received and the code
 // execution container it ran in, if any.
@@ -113,11 +116,7 @@ class AnthropicModel implements ModelClient {
  * The request body for one turn: adaptive thinking, the fixed effort, the system prompt as one
  * cached block, automatic caching of the conversation tail, and the tools in the order given.
  */
-export function buildParams(
-  model: string,
-  effort: Effort,
-  request: ModelRequest,
-): MessageStreamParams {
+function buildParams(model: string, effort: Effort, request: ModelRequest): MessageStreamParams {
   const containerId = lastContainerId(request.messages);
   return {
     model,
@@ -202,7 +201,7 @@ function lastContainerId(messages: readonly ModelMessage[]): string | null {
  * The harness's view of a complete response. Throws for a response without a stop reason the
  * harness knows; `turn` reports that as a failed request.
  */
-export function toTurn(message: Message): ModelTurn {
+function toTurn(message: Message): ModelTurn {
   const stopReason = message.stop_reason;
   if (stopReason === null || !(STOP_REASONS as readonly string[]).includes(stopReason)) {
     throw new Error(`response has no known stop reason: ${String(stopReason)}`);

@@ -6,14 +6,14 @@ import type { McpServerCommand } from '../agent/mcp-provider.ts';
 import type { CliIo } from '../cli/command.ts';
 
 /** The command line's entry point, started as `habitat mcp` and `habitat serve` child processes. */
-export const MAIN_ENTRY = fileURLToPath(new URL('../cli/main.ts', import.meta.url));
+const MAIN_ENTRY = fileURLToPath(new URL('../cli/main.ts', import.meta.url));
 
 /**
  * The environment variables a child server receives, when the parent has them: the search path,
  * the Windows system root, the temporary folders and the dense model folder. Nothing else, so a
  * key in the parent's environment never reaches a server.
  */
-export const SERVER_ENV_NAMES: readonly string[] = [
+const SERVER_ENV_NAMES: readonly string[] = [
   'PATH',
   'Path',
   'SYSTEMROOT',
@@ -25,7 +25,7 @@ export const SERVER_ENV_NAMES: readonly string[] = [
 ];
 
 /** The subset of `env` named in `SERVER_ENV_NAMES`. */
-export function serverEnv(env: CliIo['env']): Record<string, string> {
+function serverEnv(env: CliIo['env']): Record<string, string> {
   const out: Record<string, string> = {};
   for (const name of SERVER_ENV_NAMES) {
     const value = env[name];
@@ -59,7 +59,7 @@ export interface RunningServer {
 }
 
 /** How long `startServe` waits for the server to print its address. */
-export const SERVE_START_TIMEOUT_MS = 30_000;
+const SERVE_START_TIMEOUT_MS = 30_000;
 
 function bad(message: string): HabitatError {
   return { code: 'E_BAD_INPUT', message: `E_BAD_INPUT: ${message}` };

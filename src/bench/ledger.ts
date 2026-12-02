@@ -16,7 +16,7 @@ const spendEntrySchema = z.strictObject({
 });
 
 /** The text of one ledger line, ending in `\n`. */
-export function spendLine(entry: SpendEntry): string {
+function spendLine(entry: SpendEntry): string {
   return `${JSON.stringify(entry)}\n`;
 }
 
@@ -28,7 +28,7 @@ function badLedger(message: string): HabitatError {
  * The total of every entry in ledger text made of complete lines. Fails with `E_BAD_INPUT` on a
  * line that is not a valid entry, or a total that is not a safe integer.
  */
-export function parseSpendLedger(text: string): Result<number, HabitatError> {
+function parseSpendLedger(text: string): Result<number, HabitatError> {
   const lines = text.split('\n');
   lines.pop();
   let total = 0;

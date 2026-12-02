@@ -25,7 +25,7 @@ const errorCodes = [
 ] as const;
 
 /** The schema of one line of `records.jsonl`. */
-export const trialRecordSchema = z.strictObject({
+const trialRecordSchema = z.strictObject({
   task: z.string().min(1),
   arm: z.enum(ARM_NAMES as readonly [TrialRecord['arm'], ...TrialRecord['arm'][]]),
   trial: z.int().min(1),
@@ -93,10 +93,7 @@ export function latestRecords(records: readonly TrialRecord[]): TrialRecord[] {
  * (`E_BUDGET_CAP`) or the provider's spending limit (`E_SPEND_LIMIT`). Such a trial says nothing
  * about its arm, so it is not scored, and a resumed run plays it again.
  */
-export const RUN_STOP_CODES: readonly TrialErrorCode[] = [
-  ErrorCode.E_BUDGET_CAP,
-  ErrorCode.E_SPEND_LIMIT,
-];
+const RUN_STOP_CODES: readonly TrialErrorCode[] = [ErrorCode.E_BUDGET_CAP, ErrorCode.E_SPEND_LIMIT];
 
 /** Whether a record is of a trial a run stop cut short (`RUN_STOP_CODES`). */
 export function isRunStop(record: TrialRecord): boolean {

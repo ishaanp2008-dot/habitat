@@ -234,6 +234,23 @@ describe('reading prices', () => {
     const missing = parsePriceBook('{}');
     expect(missing.ok ? null : missing.error.code).toBe('E_BAD_INPUT');
     const unread = loadPriceBook('no/such/prices.json');
-    expect(unread.ok ? null : unread.error.message).toContain('cannot read');
+    expect(unread.ok ? null : unread.error.message).toBe(
+      'no/such/prices.json: cannot read the file; pass --prices a price file.',
+    );
+    const named = parsePriceBook('{', 'mine.json');
+    expect(named.ok ? null : named.error.message).toBe(
+      'mine.json: not valid JSON; fix the file or pass --prices another one.',
+    );
+  });
+
+  it('names the models the book prices when asked for one it does not', () => {
+    const missing = pricesFor(book(), 'no-such-model');
+    const known = book()
+      .models.map((entry) => entry.model)
+      .join(', ');
+    expect(missing.ok ? null : missing.error).toEqual({
+      code: 'E_BAD_INPUT',
+      message: `the price table has no prices for model no-such-model; pass --model one of ${known}.`,
+    });
   });
 });

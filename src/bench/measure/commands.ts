@@ -32,7 +32,7 @@ import {
   type MixRequest,
   type TimedRequest,
 } from './latency.ts';
-import { printMeasurement, writeRecord } from './output.ts';
+import { finishMeasurement } from './output.ts';
 
 /**
  * `habitat measure latency`: starts `habitat serve` on the snapshot, sends the seeded mix once
@@ -117,7 +117,7 @@ export async function measureLatency(
     },
     results,
   };
-  return printMeasurement(io, renderLatency(results), record, writeRecord(io, v.out, record));
+  return finishMeasurement(io, v.out, renderLatency(results), record);
 }
 
 /**
@@ -177,7 +177,7 @@ export async function measureFootprint(
     return reportError(
       io,
       badInput(
-        `no fact question could be sampled: no company in the snapshot has a file in ${blobs}`,
+        `no fact question could be sampled: no company in the snapshot has a file in ${blobs}; pass --blobs the folder holding their companyfacts files.`,
       ),
     );
   }
@@ -205,5 +205,5 @@ export async function measureFootprint(
     },
     results,
   };
-  return printMeasurement(io, renderFootprint(results), record, writeRecord(io, v.out, record));
+  return finishMeasurement(io, v.out, renderFootprint(results), record);
 }

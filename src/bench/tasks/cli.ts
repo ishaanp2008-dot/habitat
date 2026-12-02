@@ -66,12 +66,7 @@ function made(set: TaskSet, prefix: string): number {
 }
 
 /** The summary `habitat bench tasks` prints: counts asked and made, and every disagreement. */
-export function tasksSummary(
-  set: TaskSet,
-  counts: FamilyCounts,
-  path: string,
-  sha256: string,
-): string {
+function tasksSummary(set: TaskSet, counts: FamilyCounts, path: string, sha256: string): string {
   const rows: [string, number, number][] = [
     ['lookup', counts.lookup, made(set, 'lookup')],
     ['comparison', counts.comparison, made(set, 'comparison')],
@@ -175,7 +170,10 @@ export function tasksCommand(argv: readonly string[], io: CliIo): number {
     }
     const text = formatJson(generated.value);
     const out = resolvePath(io, v.out);
-    writeFileAtomic(out, text);
+    const written = writeFileAtomic(out, text);
+    if (!written.ok) {
+      return reportError(io, written.error);
+    }
     const sha = createHash('sha256').update(text).digest('hex');
     io.stdout(tasksSummary(generated.value, counts, out, sha));
     return EXIT_OK;

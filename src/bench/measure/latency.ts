@@ -8,7 +8,7 @@ import { cikOf, labelQuery } from '../tasks/fact-reads.ts';
 import { formatCount, formatMs, percentiles, type Percentiles } from './common.ts';
 
 /** The answer routes a latency mix calls. */
-export const REQUEST_KINDS = ['facts', 'search', 'passage', 'history'] as const;
+const REQUEST_KINDS = ['facts', 'search', 'passage', 'history'] as const;
 
 /** One answer route. */
 export type RequestKind = (typeof REQUEST_KINDS)[number];

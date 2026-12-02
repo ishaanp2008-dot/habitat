@@ -1,7 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { format } from 'prettier';
 import { describe, expect, it } from 'vitest';
-import { formatJson } from './json-file.ts';
+import { scratchDir } from '../cli/testing.ts';
+import { fileErrorReason, formatJson, writeFileAtomic } from './json-file.ts';
 
 const prettierOptions = JSON.parse(
   readFileSync(new URL('../../.prettierrc', import.meta.url), 'utf8'),
@@ -56,5 +58,48 @@ describe('formatJson', () => {
 
   it('refuses a value with no JSON form', () => {
     expect(() => formatJson(undefined)).toThrow(TypeError);
+  });
+});
+
+describe('writeFileAtomic', () => {
+  it('creates the folder and writes the text, leaving no temporary file', () => {
+    const dir = scratchDir('hab-json-');
+    try {
+      const path = join(dir.path, 'a', 'b.json');
+      expect(writeFileAtomic(path, '{}\n')).toEqual({ ok: true, value: null });
+      expect(readFileSync(path, 'utf8')).toBe('{}\n');
+      expect(existsSync(`${path}.partial`)).toBe(false);
+    } finally {
+      dir.remove();
+    }
+  });
+
+  it('fails with one E_BAD_INPUT line naming the flag for a path it cannot write', () => {
+    const dir = scratchDir('hab-json-');
+    try {
+      const folder = join(dir.path, 'folder');
+      mkdirSync(folder);
+      const file = join(dir.path, 'file');
+      writeFileSync(file, 'x');
+      for (const path of [folder, join(file, 'below.json')]) {
+        const result = writeFileAtomic(path, '{}\n');
+        expect(result.ok ? undefined : result.error.code).toBe('E_BAD_INPUT');
+        expect(result.ok ? '' : result.error.message).toMatch(
+          /^E_BAD_INPUT: cannot write .+ \(E[A-Z]+\); pass --out a file path in a folder you can write\.$/,
+        );
+        expect(existsSync(`${path}.partial`)).toBe(false);
+      }
+    } finally {
+      dir.remove();
+    }
+  });
+});
+
+describe('fileErrorReason', () => {
+  it('gives the system error code, else the message', () => {
+    expect(fileErrorReason(Object.assign(new Error('x'), { code: 'EACCES' }))).toBe('EACCES');
+    expect(fileErrorReason(new Error('plain'))).toBe('plain');
+    expect(fileErrorReason('text')).toBe('text');
+    expect(fileErrorReason(null)).toBe('null');
   });
 });

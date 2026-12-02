@@ -229,7 +229,7 @@ describe('a dry run end to end', () => {
       trials: config.trials,
       seed: config.seed,
       dryRun: true,
-      bootstrap: { replicates: 200, level: 0.95, hierarchical: false },
+      bootstrap: { replicates: 200, level: 0.95 },
     });
     expect(summary?.completeTasks).toBe(3);
     expect(summary?.arms.map((arm) => [arm.arm, arm.correct, arm.answerableTrials])).toEqual([
@@ -240,9 +240,9 @@ describe('a dry run end to end', () => {
     const report = renderReport(summary ?? null);
     expect(report).toContain('Dry run with a scripted model');
     expect(report).toContain('| habitat | 6 | 100.0% (100.0% to 100.0%) | 2 of 2 | 0 | 0 |');
-    expect(report).toContain(
-      'Habitat minus browse accuracy (dry run, scripted model): +100.0 points',
-    );
+    expect(summary?.contrast?.accuracyDifference.estimate).toBe(1);
+    // A dry run's contrast is computed but never printed.
+    expect(report).not.toContain('Habitat minus browse');
   });
 
   it('writes the same records for the same seed whatever the concurrency', async () => {
@@ -301,7 +301,7 @@ describe('a dry run end to end', () => {
       trials: config.trials,
       seed: config.seed,
       dryRun: true,
-      bootstrap: { replicates: 100, level: 0.95, hierarchical: false },
+      bootstrap: { replicates: 100, level: 0.95 },
     });
     expect(summary?.completeTasks).toBe(3);
   });

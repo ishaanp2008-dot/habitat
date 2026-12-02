@@ -1,8 +1,10 @@
-import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { ErrorCode, type HabitatError } from '../contracts/errors.ts';
+import { err, ok, type Result } from '../core/result.ts';
 
 /** The line width the repository's Prettier configuration formats to. */
-export const JSON_PRINT_WIDTH = 100;
+const JSON_PRINT_WIDTH = 100;
 
 type Json = null | boolean | number | string | readonly Json[] | { readonly [key: string]: Json };
 
@@ -81,13 +83,34 @@ export function formatJson(value: unknown): string {
   return `${print(JSON.parse(text) as Json, 0, 0, 0)}\n`;
 }
 
+/** The system error code of a failed file operation (`ENOTDIR`, `EACCES`), else its message. */
+export function fileErrorReason(error: unknown): string {
+  const { code } = (error ?? {}) as { code?: unknown };
+  if (typeof code === 'string') {
+    return code;
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
 /**
  * Writes `text` to `path` through a temporary file in the same folder and a rename, creating the
- * folder when it does not exist, so a reader never sees half a file.
+ * folder when it does not exist, so a reader never sees half a file. Fails with `E_BAD_INPUT`,
+ * leaving no temporary file, when the folder or the file cannot be written (a path that names a
+ * folder, a file where a folder should be, no permission). Its callers write where `--out`
+ * points, or to that option's default, so the message names `--out`.
  */
-export function writeFileAtomic(path: string, text: string): void {
-  mkdirSync(dirname(path), { recursive: true });
+export function writeFileAtomic(path: string, text: string): Result<null, HabitatError> {
   const partial = `${path}.partial`;
-  writeFileSync(partial, text);
-  renameSync(partial, path);
+  try {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(partial, text);
+    renameSync(partial, path);
+    return ok(null);
+  } catch (error) {
+    rmSync(partial, { force: true });
+    return err({
+      code: ErrorCode.E_BAD_INPUT,
+      message: `E_BAD_INPUT: cannot write ${path} (${fileErrorReason(error)}); pass --out a file path in a folder you can write.`,
+    });
+  }
 }

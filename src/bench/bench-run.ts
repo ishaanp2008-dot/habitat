@@ -17,14 +17,14 @@ import { estimateRun, type RunEstimate } from './estimate.ts';
 import { readRecordsFile } from './records.ts';
 import { RUN_FILES, runBench, type RunSummary } from './runner.ts';
 
-/** Per-task limits of the protocol (section 4.2), the same in every arm. */
+/** Per-task limits (docs/BENCHMARK.md, section 4, item 2), the same in every arm. */
 export const PROTOCOL_LIMITS: TaskLimits = {
   requests: 30,
   wallMs: 600_000,
   inputTokens: 2_000_000,
 };
 
-/** `max_tokens` per request (protocol section 3). */
+/** `max_tokens` per request (docs/BENCHMARK.md, section 3). */
 export const PROTOCOL_MAX_TOKENS = 16_000;
 
 /** The spending cap of a dry run, which spends nothing: the largest the run configuration holds. */
@@ -66,7 +66,7 @@ export interface BenchOutcome {
 }
 
 /** The run configuration a plan is recorded under in `run.json`. */
-export function runConfigOf(plan: BenchPlan): RunConfig {
+function runConfigOf(plan: BenchPlan): RunConfig {
   return {
     model: plan.model,
     arms: plan.arms,

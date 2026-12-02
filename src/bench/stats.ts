@@ -8,68 +8,6 @@ export interface Interval {
   readonly upper: number;
 }
 
-/** The standard normal quantile for a two-sided 95% interval. */
-export const Z95 = 1.959963984540054;
-
-function checkCount(name: string, value: number): void {
-  if (!Number.isSafeInteger(value) || value < 0) {
-    throw new RangeError(`${name} must be a non-negative integer: ${String(value)}`);
-  }
-}
-
-/**
- * The Wilson score interval for `successes` out of `n` trials at normal quantile `z`. Bounds stay
- * within [0, 1]. Throws a RangeError unless `0 <= successes <= n` are integers and `n >= 1`.
- */
-export function wilson(successes: number, n: number, z: number = Z95): Interval {
-  checkCount('successes', successes);
-  checkCount('n', n);
-  if (n === 0 || successes > n) {
-    throw new RangeError(
-      `need 0 <= successes <= n and n >= 1: ${String(successes)} of ${String(n)}`,
-    );
-  }
-  const p = successes / n;
-  const z2 = z * z;
-  const denominator = 1 + z2 / n;
-  const centre = (p + z2 / (2 * n)) / denominator;
-  const half = (z * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n))) / denominator;
-  return {
-    estimate: p,
-    lower: Math.max(0, centre - half),
-    upper: Math.min(1, centre + half),
-  };
-}
-
-/**
- * The two-sided exact McNemar p-value for `b` and `c` discordant pairs: twice the binomial(b + c,
- * 1/2) probability of a count at most min(b, c), capped at 1. Computed with integers, so it is
- * exact to the precision of the returned double. Throws a RangeError for counts that are not
- * non-negative integers.
- */
-export function mcnemarExact(b: number, c: number): number {
-  checkCount('b', b);
-  checkCount('c', c);
-  const n = b + c;
-  if (n === 0) {
-    return 1;
-  }
-  const k = Math.min(b, c);
-  let term = 1n;
-  let tail = 1n;
-  for (let i = 1; i <= k; i++) {
-    term = (term * BigInt(n - i + 1)) / BigInt(i);
-    tail += term;
-  }
-  const total = 1n << BigInt(n);
-  const doubled = 2n * tail;
-  if (doubled >= total) {
-    return 1;
-  }
-  const scale = 10n ** 18n;
-  return Number((doubled * scale) / total) / 1e18;
-}
-
 /** One paired observation: the same unit measured under `a` and `b`, in cluster `cluster`. */
 export interface PairedUnit {
   readonly cluster: string;
@@ -78,20 +16,18 @@ export interface PairedUnit {
 }
 
 /**
- * Bootstrap settings. `replicates` resamples are drawn; `hierarchical` also resamples units
- * within each drawn cluster. Intervals are two-sided at `level`.
+ * Bootstrap settings. `replicates` resamples are drawn, each of whole clusters with replacement.
+ * Intervals are two-sided at `level`.
  */
 export interface BootstrapOptions {
   readonly replicates: number;
   readonly level: number;
-  readonly hierarchical: boolean;
 }
 
-/** 10,000 replicates, 95%, clusters then units within them (protocol section 9.3). */
+/** 10,000 replicates, 95%. `summarize` in report.ts makes each task a cluster. */
 export const PROTOCOL_BOOTSTRAP: BootstrapOptions = {
   replicates: 10_000,
   level: 0.95,
-  hierarchical: true,
 };
 
 function clustersOf(units: readonly PairedUnit[]): readonly (readonly PairedUnit[])[] {
@@ -115,14 +51,13 @@ interface Sums {
   n: number;
 }
 
-function resample(clusters: readonly (readonly PairedUnit[])[], rng: Rng, within: boolean): Sums {
+function resample(clusters: readonly (readonly PairedUnit[])[], rng: Rng): Sums {
   const sums: Sums = { a: 0, b: 0, n: 0 };
   let remaining = clusters.length;
   while (remaining > 0) {
     remaining -= 1;
     const cluster = clusters[rng.int(0, clusters.length - 1)] ?? [];
-    for (const own of cluster) {
-      const unit = within ? (cluster[rng.int(0, cluster.length - 1)] ?? own) : own;
+    for (const unit of cluster) {
       sums.a += unit.a;
       sums.b += unit.b;
       sums.n += 1;
@@ -162,8 +97,7 @@ export function percentileBounds(values: readonly number[], level: number): [num
 
 /**
  * The mean of `a - b` over all units, with a percentile bootstrap interval that resamples whole
- * clusters with replacement (and units within them when `hierarchical`), keeping each unit's pair
- * together. The same `rng` state gives the same interval. Throws a RangeError for no units or bad
+ * clusters with replacement, keeping each unit's pair together. The same `rng` state gives the same interval. Throws a RangeError for no units or bad
  * options.
  */
 export function pairedBootstrapDifference(
@@ -175,7 +109,7 @@ export function pairedBootstrapDifference(
   const clusters = clustersOf(units);
   const draws: number[] = [];
   for (let r = 0; r < options.replicates; r++) {
-    const sums = resample(clusters, rng, options.hierarchical);
+    const sums = resample(clusters, rng);
     draws.push((sums.a - sums.b) / sums.n);
   }
   const estimate = units.reduce((total, unit) => total + unit.a - unit.b, 0) / units.length;
@@ -230,7 +164,7 @@ export function ratioOfMeansBootstrap(
   const draws: number[] = [];
   let undefinedReplicates = 0;
   for (let r = 0; r < options.replicates; r++) {
-    const sums = resample(clusters, rng, options.hierarchical);
+    const sums = resample(clusters, rng);
     if (sums.b === 0) {
       undefinedReplicates += 1;
     } else {
@@ -242,33 +176,4 @@ export function ratioOfMeansBootstrap(
   }
   const [lower, upper] = percentileBounds(draws, options.level);
   return ok({ estimate: sumA / sumB, lower, upper, undefinedReplicates });
-}
-
-/**
- * The two-sided sign-flip permutation p-value for a paired difference at the cluster level: the
- * differences `a - b` are summed per cluster, and each of `draws` permutations flips every
- * cluster's sum with probability 1/2. The p-value is (1 + count of |permuted total| >= |observed
- * total|) / (1 + draws), so it is never zero. Throws a RangeError for no units or fewer than one
- * draw.
- */
-export function signFlipTest(units: readonly PairedUnit[], rng: Rng, draws: number): number {
-  if (units.length === 0 || !Number.isSafeInteger(draws) || draws < 1) {
-    throw new RangeError('the sign-flip test needs units and a positive number of draws');
-  }
-  const totals = clustersOf(units).map((cluster) =>
-    cluster.reduce((sum, unit) => sum + unit.a - unit.b, 0),
-  );
-  const observed = Math.abs(totals.reduce((sum, value) => sum + value, 0));
-  let extreme = 0;
-  for (let d = 0; d < draws; d++) {
-    let total = 0;
-    for (const value of totals) {
-      total += (rng.next() & 1) === 1 ? value : -value;
-    }
-    // A relative slack absorbs rounding, so a permutation equal to the observed total counts.
-    if (Math.abs(total) >= observed * (1 - 1e-12)) {
-      extreme += 1;
-    }
-  }
-  return (1 + extreme) / (1 + draws);
 }

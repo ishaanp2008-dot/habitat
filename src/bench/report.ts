@@ -131,10 +131,11 @@ export function summarize(
       accuracy:
         answerable.length === 0
           ? null
-          : bootstrapMean(shareByTask(onAnswerable, answerable), rng.fork(`accuracy:${arm}`), {
-              ...bootstrap,
-              hierarchical: false,
-            }),
+          : bootstrapMean(
+              shareByTask(onAnswerable, answerable),
+              rng.fork(`accuracy:${arm}`),
+              bootstrap,
+            ),
       unanswerableTrials: onUnanswerable.length,
       abstainedUnanswerable: onUnanswerable.filter((record) => record.outcome === 'abstained')
         .length,
@@ -196,19 +197,13 @@ function contrastOf(
     a: meanCost('browse', task.id),
     b: meanCost('habitat', task.id),
   }));
-  const ratio = ratioOfMeansBootstrap(costUnits, rng.fork('cost'), {
-    ...bootstrap,
-    hierarchical: false,
-  });
+  const ratio = ratioOfMeansBootstrap(costUnits, rng.fork('cost'), bootstrap);
   return {
     answerableTasks: answerable.length,
     accuracyDifference:
       answerable.length === 0
         ? { estimate: Number.NaN, lower: Number.NaN, upper: Number.NaN }
-        : pairedBootstrapDifference(accuracyUnits, rng.fork('accuracy'), {
-            ...bootstrap,
-            hierarchical: false,
-          }),
+        : pairedBootstrapDifference(accuracyUnits, rng.fork('accuracy'), bootstrap),
     tasks: complete.length,
     costRatio: ratio.ok ? ratio.value : null,
   };
@@ -266,7 +261,8 @@ function armRow(arm: ArmSummary): string {
 /**
  * The results block as Markdown, in a fixed format: `NO_PAID_RUN_BLOCK` for no summary, and
  * otherwise a note on what was counted, one table row per arm, and the Habitat-against-browse
- * estimates when both arms ran. A dry run is labelled as one. All numbers are formatted by hand.
+ * estimates when both arms ran. A dry run is labelled as one, heads its cost column as an estimate
+ * and prints no comparison between arms. Numbers are formatted by the helpers in format.ts.
  */
 export function renderReport(summary: ReportSummary | null): string {
   if (summary === null) {
@@ -278,6 +274,9 @@ export function renderReport(summary: ReportSummary | null): string {
       'Dry run with a scripted model: these numbers exercise the harness and say nothing about ' +
         'any model. No paid run yet.',
       '',
+      'Costs are estimates from the pinned token estimator at list prices; nothing was spent. A ' +
+        'dry run prints no comparison between arms.',
+      '',
     );
   }
   lines.push(
@@ -288,30 +287,29 @@ export function renderReport(summary: ReportSummary | null): string {
       `(${formatRatio(BigInt(summary.replicates), 1n, 0, true)} replicates, seed ` +
       `\`${summary.seed}\`) and are exploratory.`,
     '',
-    '| Arm | Trials | Accuracy (95% CI) | Unanswerable abstained | No submission | Limit or error | Cost per trial | Input tokens per trial | Output tokens per trial | Time p50 / p95 |',
+    `| Arm | Trials | Accuracy (95% CI) | Unanswerable abstained | No submission | Limit or error | ${summary.dryRun ? 'Estimated cost per trial' : 'Cost per trial'} | Input tokens per trial | Output tokens per trial | Time p50 / p95 |`,
     '| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
     ...summary.arms.map(armRow),
   );
   const { contrast } = summary;
-  if (contrast !== null) {
+  // A dry run's contrasts would compare scripted requests, so they are not printed at all.
+  if (contrast !== null && !summary.dryRun) {
     const diff = contrast.accuracyDifference;
     const n = contrast.answerableTasks * summary.trials;
-    // A dry run's contrasts compare scripted requests; each line says so, in case it is quoted alone.
-    const dry = summary.dryRun ? ' (dry run, scripted model)' : '';
     lines.push(
       '',
       contrast.answerableTasks === 0
-        ? `Habitat minus browse accuracy${dry}: n/a (no answerable task is complete).`
-        : `Habitat minus browse accuracy${dry}: ${points(diff.estimate, n)} points (95% CI ` +
+        ? `Habitat minus browse accuracy: n/a (no answerable task is complete).`
+        : `Habitat minus browse accuracy: ${points(diff.estimate, n)} points (95% CI ` +
             `${points(diff.lower, n)} to ${points(diff.upper, n)}) over ` +
             `${String(contrast.answerableTasks)} answerable tasks.`,
     );
     const ratio = contrast.costRatio;
     lines.push(
       ratio === null
-        ? `Browse cost over Habitat cost${dry}: n/a (Habitat cost nothing, over the tasks or in every ` +
+        ? `Browse cost over Habitat cost: n/a (Habitat cost nothing, over the tasks or in every ` +
             'bootstrap replicate).'
-        : `Browse cost over Habitat cost${dry}: ${formatFixed(ratio.estimate, 2)}x (95% CI ` +
+        : `Browse cost over Habitat cost: ${formatFixed(ratio.estimate, 2)}x (95% CI ` +
             `${formatFixed(ratio.lower, 2)}x to ${formatFixed(ratio.upper, 2)}x) over ` +
             `${String(contrast.tasks)} tasks.`,
     );

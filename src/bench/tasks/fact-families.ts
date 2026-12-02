@@ -1,4 +1,4 @@
-import type { Task, TaskFamily } from '../../contracts/bench.ts';
+import type { Task } from '../../contracts/bench.ts';
 import { compareDecimals, isZero, subtractDecimals, type Decimal } from '../../core/decimal.ts';
 import type { Rng } from '../../core/rng.ts';
 import {
@@ -321,6 +321,3 @@ export function comparisonTasks(ctx: FactFamilyContext, rng: Rng, count: number)
   }
   return drafts;
 }
-
-/** The families these builders cover, for counting. */
-export const FACT_FAMILIES: readonly TaskFamily[] = ['lookup', 'comparison', 'point_in_time'];

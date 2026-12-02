@@ -49,7 +49,7 @@ describe('parseTaskFile', () => {
     );
     const line = parseTaskFile('{"id":"x"}\n', 'tasks.jsonl');
     expect(!line.ok && line.error.message).toBe(
-      'E_BAD_INPUT: tasks.jsonl line 1 is not a benchmark task',
+      'E_BAD_INPUT: tasks.jsonl line 1 is not a benchmark task; write task files with habitat bench tasks.',
     );
   });
 });

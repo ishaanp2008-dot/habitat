@@ -54,32 +54,36 @@ const priceBookSchema = z.strictObject({
   webSearchPerThousandMicroUsd: microUsd,
 });
 
-function badPrices(message: string): HabitatError {
-  return { code: ErrorCode.E_BAD_INPUT, message: `bench/prices.json: ${message}` };
+function badPrices(source: string, message: string): HabitatError {
+  return { code: ErrorCode.E_BAD_INPUT, message: `${source}: ${message}` };
 }
 
 /**
- * Parses the text of `bench/prices.json`. Fails with `E_BAD_INPUT` on malformed JSON, a field of
- * the wrong shape, a date that does not exist, or a model listed twice.
+ * Parses the text of a price file such as `bench/prices.json`; `source` names it in messages.
+ * Fails with `E_BAD_INPUT` on malformed JSON, a field of the wrong shape, a date that does not
+ * exist, or a model listed twice.
  */
-export function parsePriceBook(text: string): Result<PriceBook, HabitatError> {
+export function parsePriceBook(
+  text: string,
+  source = 'bench/prices.json',
+): Result<PriceBook, HabitatError> {
   let json: unknown;
   try {
     json = JSON.parse(text);
   } catch {
-    return err(badPrices('not valid JSON'));
+    return err(badPrices(source, 'not valid JSON; fix the file or pass --prices another one.'));
   }
   const parsed = priceBookSchema.safeParse(json);
   if (!parsed.success) {
-    return err(badPrices(parsed.error.issues.map((issue) => issue.message).join('; ')));
+    return err(badPrices(source, parsed.error.issues.map((issue) => issue.message).join('; ')));
   }
   const asOf = parseIsoDate(parsed.data.asOf);
   if (!asOf.ok) {
-    return err(badPrices(`asOf is not a calendar date: ${parsed.data.asOf}`));
+    return err(badPrices(source, `asOf is not a calendar date: ${parsed.data.asOf}`));
   }
   const names = parsed.data.models.map((entry) => entry.model);
   if (new Set(names).size !== names.length) {
-    return err(badPrices('a model is listed twice'));
+    return err(badPrices(source, 'a model is listed twice'));
   }
   const models: TieredModelPrices[] = parsed.data.models.map(({ longContext, ...base }) =>
     longContext === undefined ? base : { ...base, longContext },
@@ -98,15 +102,25 @@ export function loadPriceBook(path: string): Result<PriceBook, HabitatError> {
   try {
     text = readFileSync(path, 'utf8');
   } catch {
-    return err(badPrices(`cannot read ${path}`));
+    return err(badPrices(path, 'cannot read the file; pass --prices a price file.'));
   }
-  return parsePriceBook(text);
+  return parsePriceBook(text, path);
 }
 
-/** The prices of `model`. Fails with `E_BAD_INPUT` when the book has no entry for it. */
+/**
+ * The prices of `model`. Fails with `E_BAD_INPUT`, naming the models the book does price, when it
+ * has no entry for `model`.
+ */
 export function pricesFor(book: PriceBook, model: string): Result<TieredModelPrices, HabitatError> {
   const found = book.models.find((entry) => entry.model === model);
-  return found === undefined ? err(badPrices(`no prices for model ${model}`)) : ok(found);
+  if (found !== undefined) {
+    return ok(found);
+  }
+  const known = book.models.map((entry) => entry.model).join(', ');
+  return err({
+    code: ErrorCode.E_BAD_INPUT,
+    message: `the price table has no prices for model ${model}; pass --model one of ${known}.`,
+  });
 }
 
 type Rates = Omit<LongContextPrices, 'aboveInputTokens'>;

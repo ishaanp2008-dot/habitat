@@ -10,10 +10,10 @@ import {
 } from '../../core/decimal.ts';
 
 /** Places a percent change is stated to in a task's gold. */
-export const PERCENT_PLACES = 2;
+const PERCENT_PLACES = 2;
 
 /** How many tolerances apart the first and latest values of a point-in-time task must be. */
-export const POINT_IN_TIME_SEPARATION = '5' as Decimal;
+const POINT_IN_TIME_SEPARATION = '5' as Decimal;
 
 function decimal(text: string): Decimal {
   const parsed = parseDecimal(text);

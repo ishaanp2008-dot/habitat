@@ -59,7 +59,7 @@ export function timeBuild(
     if (seq === 0) {
       return err({
         code: 'E_SNAPSHOT_NOT_FOUND',
-        message: `E_SNAPSHOT_NOT_FOUND: nothing is committed in ${paths.workDb}.`,
+        message: `E_SNAPSHOT_NOT_FOUND: nothing is committed in ${paths.workDb}; run habitat ingest or habitat demo first.`,
       });
     }
     const buildStart = clock.nowMs();

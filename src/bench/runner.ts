@@ -16,6 +16,7 @@ import { BudgetGuard, pricesFor, type PriceBook } from '../agent/cost.ts';
 import { runTrial } from '../agent/loop.ts';
 import type { ModelClient, MonotonicClock } from '../agent/model.ts';
 import { MemoryTranscript, redactText, serializeTranscript } from '../agent/transcript.ts';
+import { fileErrorReason } from './json-file.ts';
 import { appendSpend, readSpendLedger } from './ledger.ts';
 import { appendRecord, isRunStop, latestRecords, readRecordsFile } from './records.ts';
 import { planBlocks, unitKey, type TrialUnit } from './schedule.ts';
@@ -139,18 +140,32 @@ function checkRunFolder(deps: RunDeps): Result<null, HabitatError> {
     try {
       json = JSON.parse(readFileSync(path, 'utf8'));
     } catch {
-      return err(badRun(`${path} is not valid JSON`));
+      return err(
+        badRun(`${path} is not valid JSON; pass --out a new folder or one this run wrote.`),
+      );
     }
     const saved = runConfigSchema.safeParse(json);
     if (!saved.success) {
-      return err(badRun(`${path} is not a run configuration`));
+      return err(
+        badRun(
+          `${path} is not a run configuration; pass --out a new folder or one this run wrote.`,
+        ),
+      );
     }
     if (identity(saved.data) !== identity(deps.config)) {
       return err(badRun(`${deps.outDir} holds a run with a different configuration`));
     }
   }
-  mkdirSync(join(deps.outDir, RUN_FILES.transcripts), { recursive: true });
-  writeFileSync(path, `${JSON.stringify(deps.config, null, 2)}\n`);
+  try {
+    mkdirSync(join(deps.outDir, RUN_FILES.transcripts), { recursive: true });
+    writeFileSync(path, `${JSON.stringify(deps.config, null, 2)}\n`);
+  } catch (error) {
+    return err(
+      badRun(
+        `cannot write the run folder ${deps.outDir} (${fileErrorReason(error)}); pass --out a folder you can write.`,
+      ),
+    );
+  }
   return ok(null);
 }
 

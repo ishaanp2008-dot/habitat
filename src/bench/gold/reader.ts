@@ -64,7 +64,7 @@ export interface GoldError {
 }
 
 /** The day ranges, end minus start, that count as each duration (inclusive). */
-export const GOLD_DURATION_DAYS = {
+const GOLD_DURATION_DAYS = {
   annual: [350, 380],
   quarter: [80, 100],
 } as const;

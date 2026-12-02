@@ -18,7 +18,7 @@ import { intFlag } from '../cli-flags.ts';
 import { openBenchSnapshot } from '../snapshot-open.ts';
 import { machineDescription, type MeasurementRecord } from './common.ts';
 import { indexCounts, renderIndex, timeBuild } from './index-stats.ts';
-import { printMeasurement, writeRecord } from './output.ts';
+import { finishMeasurement } from './output.ts';
 import {
   DENSE_ROW_NOTE,
   denseOrder,
@@ -65,12 +65,7 @@ export function measureIndex(argv: readonly string[], io: CliIo, clock: Monotoni
       settings: { seq, built: 'the latest commit, into an empty folder' },
       results: { ...counts, snapshotBytes: bytes, buildMs, verifyMs },
     };
-    return printMeasurement(
-      io,
-      renderIndex(counts, build.value),
-      record,
-      writeRecord(io, v.out, record),
-    );
+    return finishMeasurement(io, v.out, renderIndex(counts, build.value), record);
   } finally {
     rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
@@ -168,10 +163,5 @@ export async function measureRetrieval(argv: readonly string[], io: CliIo): Prom
     },
     results: { queries: queries.length, methods, denseMissing },
   };
-  return printMeasurement(
-    io,
-    renderRetrieval(methods, denseMissing),
-    record,
-    writeRecord(io, v.out, record),
-  );
+  return finishMeasurement(io, v.out, renderRetrieval(methods, denseMissing), record);
 }

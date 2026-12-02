@@ -30,7 +30,7 @@ import { openBenchSnapshot } from './snapshot-open.ts';
 import { parseTaskFile } from './tasks/task-set.ts';
 
 /** The price table committed with the repository. */
-export const DEFAULT_PRICES = fileURLToPath(new URL('../../bench/prices.json', import.meta.url));
+const DEFAULT_PRICES = fileURLToPath(new URL('../../bench/prices.json', import.meta.url));
 
 /** The model a run uses when `--model` is not given (the protocol's headline model). */
 export const DEFAULT_MODEL = 'claude-sonnet-5-5';
@@ -39,7 +39,7 @@ export const DEFAULT_MODEL = 'claude-sonnet-5-5';
 export type LiveModelFactory = typeof createAnthropicModel;
 
 /** The help text of `habitat bench run`. */
-export const RUN_USAGE = `Usage: habitat bench run --tasks <file> --snapshot <file> (--dry | --estimate | --budget <usd>) [options]
+const RUN_USAGE = `Usage: habitat bench run --tasks <file> --snapshot <file> (--dry | --estimate | --budget <usd>) [options]
 
 Runs every task in every arm, trials times, and writes run.json, records.jsonl, spend.jsonl and
 transcripts into --out. The habitat arm calls a real habitat mcp server on --snapshot over stdio.
@@ -274,7 +274,7 @@ export async function runCommand(
         `${ms(percentile(times, 0.5))} ms, p95 ${ms(percentile(times, 0.95))} ms`,
     );
   }
-  lines.push(`wrote ${outDir}`, `report: habitat bench report --run ${outDir}`);
+  lines.push(`wrote ${outDir}`, `report: npm run habitat -- bench report --run ${outDir}`);
   io.stdout(`${lines.join('\n')}\n`);
   return EXIT_OK;
 }

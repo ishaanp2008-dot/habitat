@@ -73,7 +73,11 @@ function parseLines(text: string, path: string): Result<Task[], HabitatError> {
     }
     const task = taskSchema.safeParse(json);
     if (!task.success) {
-      return err(bad(`${path} line ${String(index + 1)} is not a benchmark task`));
+      return err(
+        bad(
+          `${path} line ${String(index + 1)} is not a benchmark task; write task files with habitat bench tasks.`,
+        ),
+      );
     }
     tasks.push(task.data);
   }

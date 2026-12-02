@@ -112,12 +112,12 @@ export function habitatArm(provider: ToolProvider): ArmDefinition {
   };
 }
 
-/** The web fetch content caps the protocol sweeps over. */
+/** The web fetch content caps `habitat bench run --fetch-tokens` accepts. */
 export type FetchContentTokens = 20000 | 50000 | 100000;
 
-/** Per-request use caps of the browse arm (protocol section 3). */
+/** Per-request use caps of the browse arm (docs/BENCHMARK.md, section 3). */
 export const BROWSE_SEARCH_MAX_USES = 10;
-/** Per-request use cap of web fetch (protocol section 3). */
+/** Per-request use cap of web fetch (docs/BENCHMARK.md, section 3). */
 export const BROWSE_FETCH_MAX_USES = 15;
 /** Domains the browse arm never searches or fetches, so published task sets cannot leak in. */
 export const BROWSE_BLOCKED_DOMAINS: readonly string[] = [
@@ -126,15 +126,15 @@ export const BROWSE_BLOCKED_DOMAINS: readonly string[] = [
   'raw.githubusercontent.com',
 ];
 
-/** Settings of the browse arm that the protocol leaves to the pilot. */
+/** Settings of the browse arm that a run chooses. */
 export interface BrowseOptions {
-  /** Web fetch's `max_content_tokens`, chosen by the sweep. */
+  /** Web fetch's `max_content_tokens`, from `--fetch-tokens`. */
   readonly maxContentTokens: FetchContentTokens;
   /** The largest search result, in tokens, the budget guard assumes per search. */
   readonly searchResultTokens: number;
-  /** Mirrors of task text found before the freeze, blocked in addition to the fixed list. */
+  /** Further domains to block, in addition to the fixed list. */
   readonly extraBlockedDomains?: readonly string[];
-  /** True for the ablation that turns dynamic filtering off with `allowed_callers: ["direct"]`. */
+  /** True turns dynamic filtering off with `allowed_callers: ["direct"]`. */
   readonly directCallerOnly?: boolean;
 }
 

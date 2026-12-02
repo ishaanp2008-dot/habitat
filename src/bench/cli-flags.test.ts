@@ -21,7 +21,7 @@ describe('benchmark command flags', () => {
     expect(intFlag('1.5', 'trials', 3).ok).toBe(false);
   });
 
-  it('reads distinct arms and the fetch caps the protocol sweeps', () => {
+  it('reads distinct arms and the fetch caps --fetch-tokens accepts', () => {
     expect(armsFlag(undefined)).toEqual(ok(['habitat', 'browse', 'closed']));
     expect(armsFlag('closed, habitat')).toEqual(ok(['closed', 'habitat']));
     expect(armsFlag('habitat,habitat').ok).toBe(false);

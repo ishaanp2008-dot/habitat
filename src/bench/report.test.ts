@@ -60,7 +60,7 @@ const options: ReportOptions = {
   trials: 1,
   seed: 'report-seed',
   dryRun: false,
-  bootstrap: { replicates: 500, level: 0.95, hierarchical: false },
+  bootstrap: { replicates: 500, level: 0.95 },
 };
 
 const full: TrialRecord[] = [
@@ -108,15 +108,14 @@ describe('the report', () => {
     expect(renderReport(summarize(full, tasks, options))).toBe(text);
   });
 
-  it('labels a dry run, and each of its contrast lines on its own line', () => {
+  it('labels a dry run, heads its cost column as an estimate and prints no contrast', () => {
     const text = renderReport(summarize(full, tasks, { ...options, dryRun: true }));
     expect(text).toMatch(/^Dry run with a scripted model: .* No paid run yet\.$/m);
-    expect(text).toContain(
-      'Browse cost over Habitat cost (dry run, scripted model): 3.00x (95% CI 3.00x to 3.00x) over 3 tasks.',
-    );
-    expect(text).toMatch(
-      /^Habitat minus browse accuracy \(dry run, scripted model\): \+50\.0 points/m,
-    );
+    expect(text).toMatch(/^Costs are estimates .* A dry run prints no comparison between arms\.$/m);
+    expect(text).toContain('| Limit or error | Estimated cost per trial |');
+    expect(text).not.toContain('| Cost per trial |');
+    expect(text).not.toContain('Browse cost over Habitat cost');
+    expect(text).not.toContain('Habitat minus browse');
   });
 
   it('counts only tasks with every arm and trial recorded', () => {

@@ -211,7 +211,7 @@ function parseOrThrow(text: string): IsoDate {
 }
 
 /** Words constructed company names are drawn from. */
-export const CONSTRUCTED_NAME_WORDS = {
+const CONSTRUCTED_NAME_WORDS = {
   first: [
     'Velmora',
     'Quistrel',

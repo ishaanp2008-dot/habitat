@@ -19,7 +19,7 @@ export interface RetrievalQuery {
 }
 
 /** Sentences shorter than this many words are not used as queries. */
-export const MIN_SENTENCE_WORDS = 8;
+const MIN_SENTENCE_WORDS = 8;
 
 /**
  * A fixed set of passage queries drawn by `seed` from the snapshot's sections as current at each

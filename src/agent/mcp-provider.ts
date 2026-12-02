@@ -26,7 +26,7 @@ export interface ToolCallTiming {
 }
 
 /** The client name the provider announces to the server. */
-export const MCP_CLIENT_NAME = 'habitat-bench';
+const MCP_CLIENT_NAME = 'habitat-bench';
 
 const stderrLimit = 4096;
 

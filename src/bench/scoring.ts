@@ -20,7 +20,7 @@ import {
 /**
  * Scoring settings that apply to a whole task set. `relativeTolerance` widens a number task's
  * tolerance to that fraction of the gold's magnitude when it is larger than the task's absolute
- * tolerance (the protocol uses 0.01 for FinanceBench rows and 0 elsewhere).
+ * tolerance. The benchmark runner uses `STRICT_SCORING` unless its caller passes other options.
  */
 export interface ScoringOptions {
   readonly relativeTolerance: Decimal;
